@@ -265,6 +265,7 @@ class JarvisNativePlugin : Plugin() {
     fun downloadModel(call: PluginCall) {
         val url = call.getString("url") ?: return call.reject("url required")
         val file = call.getString("file") ?: return call.reject("file required")
+        val expectedSha = call.getString("sha256")
         Thread {
             try {
                 val conn = URL(url).openConnection() as HttpURLConnection
@@ -295,6 +296,19 @@ class JarvisNativePlugin : Plugin() {
                                 notifyListeners("modelDownloadProgress", data)
                             }
                         }
+                    }
+                }
+                if (!expectedSha.isNullOrEmpty()) {
+                    val digest = java.security.MessageDigest.getInstance("SHA-256")
+                    tmp.inputStream().use { ins ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) { val r = ins.read(buf); if (r < 0) break; digest.update(buf, 0, r) }
+                    }
+                    val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                    if (!actual.equals(expectedSha, ignoreCase = true)) {
+                        tmp.delete()
+                        call.reject("sha256 mismatch for $file")
+                        return@Thread
                     }
                 }
                 if (dest.exists()) dest.delete()

@@ -1108,8 +1108,8 @@ export default function App() {
             </p>
             <div className="model-list">
               {MODEL_MANIFEST.map((m) => {
-                const file = `${m.id}.bin`;
-                const downloaded = file in modelFiles;
+                const fileNames = m.files.map((f) => `${m.id}__${f.name}`);
+                const downloaded = fileNames.every((fn) => fn in modelFiles);
                 const pct = downloading[m.id];
                 return (
                   <div key={m.id} className="card model-card">
@@ -1127,18 +1127,20 @@ export default function App() {
                         <span className="muted small">{pct}%</span>
                       ) : (
                         <button className="chip primary" onClick={() => {
-                          const url = (m as { downloadUrl?: string }).downloadUrl;
-                          if (!url) {
-                            say(bn ? 'এই model-এর Hugging Face link এখনো pin করা হয়নি বস — setup lagbe।'
-                                   : 'Hugging Face link not pinned yet, boss — setup needed.', lang);
-                            return;
-                          }
                           setDownloading((d) => ({ ...d, [m.id]: 0 }));
-                          void downloadModel(url, file, (p) => setDownloading((d) => ({ ...d, [m.id]: p })))
-                            .then(() => {
-                              setDownloading((d) => { const n = { ...d }; delete n[m.id]; return n; });
-                              void refreshModels();
-                            });
+                          void (async () => {
+                            const total = m.files.reduce((sum, f) => sum + f.sizeBytes, 0);
+                            let doneBytes = 0;
+                            for (const f of m.files) {
+                              const ok = await downloadModel(f.url, `${m.id}__${f.name}`,
+                                (p) => setDownloading((d) => ({ ...d, [m.id]: Math.min(99, Math.floor(((doneBytes + (f.sizeBytes * p) / 100) / total) * 100)) })),
+                                f.sha256);
+                              if (!ok) { say(bn ? 'Download বা SHA check fail হয়েছে বস।' : 'Download or SHA check failed, boss.', lang); break; }
+                              doneBytes += f.sizeBytes;
+                            }
+                            setDownloading((d) => { const n = { ...d }; delete n[m.id]; return n; });
+                            void refreshModels();
+                          })();
                         }}>
                           {I.download}{bn ? 'Download' : 'Download'}
                         </button>
@@ -1151,7 +1153,7 @@ export default function App() {
                     )}
                     <p className="muted small model-note">{m.licenseNote}</p>
                     {downloaded && (
-                      <button className="text-btn" onClick={() => { void deleteModelFile(file).then(refreshModels); }}>
+                      <button className="text-btn" onClick={() => { void Promise.all(fileNames.map((fn) => deleteModelFile(fn))).then(refreshModels); }}>
                         {bn ? 'মুছে ফেলো' : 'Delete'}
                       </button>
                     )}

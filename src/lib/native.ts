@@ -41,7 +41,7 @@ interface JarvisNativePlugin {
   openApp(options: { app: string }): Promise<{ opened: string }>;
   setTorch(options: { on: boolean }): Promise<{ on: boolean }>;
   listModels(): Promise<{ models: ModelFile[] }>;
-  downloadModel(options: { url: string; file: string }): Promise<ModelFile>;
+  downloadModel(options: { url: string; file: string; sha256?: string }): Promise<ModelFile>;
   deleteModel(options: { file: string }): Promise<{ deleted: boolean }>;
   scheduleReminder(options: { id: number; title: string; body: string; atMillis: number }): Promise<{ scheduled: number }>;
   cancelReminder(options: { id: number }): Promise<{ cancelled: number }>;
@@ -152,13 +152,14 @@ export async function downloadModel(
   url: string,
   file: string,
   onProgress: (percent: number) => void,
+  sha256?: string,
 ): Promise<boolean> {
   if (!isNative) return false;
   const handle = await JarvisNative.addListener('modelDownloadProgress', (d) => {
     if (d.file === file) onProgress(d.percent);
   });
   try {
-    await JarvisNative.downloadModel({ url, file });
+    await JarvisNative.downloadModel({ url, file, sha256 });
     return true;
   } catch {
     return false;
