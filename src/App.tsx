@@ -3,6 +3,7 @@ import { acknowledgement, matchIntent, shouldEscalate } from './engine/reflex';
 import {
   backendConfigured, escalateToClaude, fetchPendingCommands, flushOutbox,
   pollEscalationAnswer, postCommandResult, readOutbox, sendHeartbeat,
+  getBackendUrl, getDeviceToken, savePairing, testConnection,
 } from './lib/backend';
 import { MODEL_MANIFEST, MODEL_TOTAL_MB, STT_CONFIG, TTS_CONFIG } from './lib/language';
 import {
@@ -102,6 +103,9 @@ export default function App() {
   const [notifs, setNotifs] = useState<NotificationItem[]>([]);
   const [focus, setFocus] = useState<FocusState | null>(null);
   const [heartbeatOk, setHeartbeatOk] = useState<boolean | null>(null);
+  const [pairUrl, setPairUrl] = useState(getBackendUrl());
+  const [pairToken, setPairToken] = useState(getDeviceToken());
+  const [pairMsg, setPairMsg] = useState('');
   const [historyQuery, setHistoryQuery] = useState('');
   const [usageDays, setUsageDays] = useState(1);
   const [network, setNetwork] = useState<NetworkUsage | null>(null);
@@ -1133,7 +1137,7 @@ export default function App() {
                         </div>
                       </div>
                       {downloaded ? (
-                        <span className="granted-badge">{I.check}{bn ? 'আছে' : 'Ready'}</span>
+                        <span className="granted-badge">{I.check}{bn ? 'Ready ✓ download করা আছে' : 'Ready ✓'}</span>
                       ) : pct !== undefined ? (
                         <span className="muted small">{pct}%</span>
                       ) : (
@@ -1153,7 +1157,7 @@ export default function App() {
                             void refreshModels();
                           })();
                         }}>
-                          {I.download}{bn ? 'Download' : 'Download'}
+                          {I.download}{bn ? `Download করো (~${m.approxSizeMB} MB)` : `Download (~${m.approxSizeMB} MB)`}
                         </button>
                       )}
                     </div>
@@ -1326,6 +1330,19 @@ export default function App() {
               </ul>
             </div>
 
+            <h2 className="section-label">{bn ? 'Muse pairing' : 'Muse pairing'}</h2>
+            <div className="card">
+              <div className="muted small">{bn ? 'Backend URL (Supabase)' : 'Backend URL'}</div>
+              <input style={{width:'100%',margin:'6px 0 12px'}} value={pairUrl} onChange={(e)=>setPairUrl(e.target.value)} />
+              <div className="muted small">Device token</div>
+              <input style={{width:'100%',margin:'6px 0 12px'}} type="password" placeholder={bn?'Token paste koro':'Paste token'} value={pairToken} onChange={(e)=>setPairToken(e.target.value)} />
+              <button className="chip primary" onClick={async()=>{savePairing(pairUrl,pairToken);const r=await testConnection();setHeartbeatOk(r.ok);setPairMsg(r.ok?(bn?'Connected ✓ Muse er sathe jogajog hocche':'Connected ✓'):(r.error||'Fail'));}}>
+                {bn ? 'Save + Test connection' : 'Save + Test connection'}
+              </button>
+              {pairMsg && <p className="muted small" style={{marginTop:10}}>{pairMsg}</p>}
+              <p className="muted small">{backendConfigured()?(heartbeatOk?'Status: Connected':'Status: token ache, test koro'):'Status: pair kora nai'}</p>
+            </div>
+
             <h2 className="section-label">App</h2>
             <div className="card flush">
               <ul className="list">
@@ -1367,7 +1384,7 @@ export default function App() {
                 )}
                 <li className="list-row">
                   <span>Version</span>
-                  <span className="muted">Jarvis v11 · Muse brain, Jarvis hands</span>
+                  <span className="muted">Jarvis v20 · Muse brain, Jarvis hands</span>
                 </li>
               </ul>
             </div>

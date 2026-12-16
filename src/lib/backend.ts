@@ -8,9 +8,12 @@
  * VITE_DEVICE_TOKEN = device bearer token (phone role only)
  */
 
-const BACKEND_URL = (import.meta.env.VITE_BACKEND_URL as string | undefined)
-  ?.replace(/\/$/, '');
-const DEVICE_TOKEN = import.meta.env.VITE_DEVICE_TOKEN as string | undefined;
+export const DEFAULT_BACKEND_URL='https://eoaiibfadxhqkfmggthn.supabase.co/functions/v1/jarvis-api';
+const URL_KEY='jarvis.backendUrl'; const TOKEN_KEY='jarvis.deviceToken';
+function ls(k:string){try{return localStorage.getItem(k)||''}catch{return ''}}
+export function getBackendUrl(){return (ls(URL_KEY)||(import.meta.env.VITE_BACKEND_URL as string|undefined)||DEFAULT_BACKEND_URL).replace(/\/$/,'');}
+export function getDeviceToken(){return ls(TOKEN_KEY)||((import.meta.env.VITE_DEVICE_TOKEN as string|undefined)??'');}
+export function savePairing(url:string,token:string){try{localStorage.setItem(URL_KEY,url.trim());localStorage.setItem(TOKEN_KEY,token.trim());}catch{}}
 
 export interface Escalation {
   text: string;
@@ -41,15 +44,15 @@ export interface Heartbeat {
 }
 
 export function backendConfigured(): boolean {
-  return Boolean(BACKEND_URL && DEVICE_TOKEN);
+  return Boolean(getBackendUrl() && getDeviceToken());
 }
 
 async function deviceFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(`${BACKEND_URL}${path}`, {
+  return fetch(`${getBackendUrl()}${path}`, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${DEVICE_TOKEN}`,
+      Authorization: `Bearer ${getDeviceToken()}`,
       ...(init.headers ?? {}),
     },
   });
@@ -177,4 +180,10 @@ export async function flushOutbox(): Promise<number> {
     // failures re-queue themselves inside escalateToClaude
   }
   return sent;
+}
+
+export async function testConnection(): Promise<{ok:boolean;error?:string}> {
+  if(!getDeviceToken()) return {ok:false,error:'device token nai'};
+  const ok = await sendHeartbeat({app_version:'20'});
+  return ok?{ok:true}:{ok:false,error:'heartbeat fail — token/URL check koro'};
 }
