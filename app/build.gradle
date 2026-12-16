@@ -1,0 +1,25 @@
+plugins{id 'com.android.application'}
+android{
+ namespace 'com.hadi.jarvis'
+ compileSdk 34
+ defaultConfig{
+  applicationId 'com.hadi.jarvis.companion'
+  minSdk 26
+  targetSdk 29
+  versionCode 21
+  versionName '21.0'
+  testInstrumentationRunner 'android.test.InstrumentationTestRunner'
+ }
+ buildTypes{
+  release{
+   minifyEnabled false
+   shrinkResources false
+   signingConfig signingConfigs.debug
+   testOnly false
+  }
+  debug{testOnly false}
+ }
+ compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17}
+ lint{abortOnError false}
+ packagingOptions{resources{excludes+=['META-INF/*']}}
+}
