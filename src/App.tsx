@@ -157,13 +157,12 @@ export default function App() {
       localStorage.setItem('jarvis-perm-wizard-done', '1');
       setSub('permissions');
       setTimeout(() => {
-        void requestPermission('runtimeAll')
+        void Promise.resolve()
           .then(() => setTimeout(() => void refreshPerms(), 800))
           .catch(() => undefined);
       }, 600);
     }
-    void refreshPerms(); void refreshStatus(); void refreshModels();
-    void refreshFocus(); void backendSync();
+    setTimeout(()=>{ void refreshPerms(); void refreshStatus(); void refreshModels(); void refreshFocus(); void backendSync(); },1500);
     // History retention: 30 days.
     setHistory((h) => h.filter((x) => Date.now() - x.at < 30 * 24 * 3600 * 1000));
     const onFocus = () => { void refreshPerms(); void refreshStatus(); void refreshFocus(); };
