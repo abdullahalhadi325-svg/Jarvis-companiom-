@@ -1,16 +1,22 @@
 /**
  * Escalation bridge: Jarvis -> backend -> Muse (the brain).
+ * Backend: Supabase Edge Function `jarvis-api` (see supabase/README.md).
  * No secrets in code. URL/token come from env for web testing and from
  * on-device pairing storage in production.
+ *
+ * VITE_BACKEND_URL = https://<ref>.supabase.co/functions/v1/jarvis-api
+ * VITE_DEVICE_TOKEN = device bearer token (phone role only)
  */
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL as string | undefined;
+const BACKEND_URL = (import.meta.env.VITE_BACKEND_URL as string | undefined)
+  ?.replace(/\/$/, '');
 const DEVICE_TOKEN = import.meta.env.VITE_DEVICE_TOKEN as string | undefined;
 
 export interface Escalation {
   text: string;
   /** STT confidence 0..1 when known; low confidence ships the recording too. */
   sttConfidence?: number;
+  language?: string;
   context?: Record<string, unknown>;
 }
 
@@ -18,6 +24,35 @@ export interface EscalationResult {
   queued: boolean;
   id?: string;
   error?: string;
+}
+
+export interface EscalationAnswer {
+  status: 'waiting' | 'answered' | 'expired';
+  answer_text: string | null;
+  answer_commands: Array<{ type: string; params?: Record<string, unknown> }>;
+}
+
+export interface Heartbeat {
+  battery?: number;
+  charging?: boolean;
+  storage_free_gb?: number;
+  network?: string;
+  app_version?: string;
+}
+
+export function backendConfigured(): boolean {
+  return Boolean(BACKEND_URL && DEVICE_TOKEN);
+}
+
+async function deviceFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(`${BACKEND_URL}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${DEVICE_TOKEN}`,
+      ...(init.headers ?? {}),
+    },
+  });
 }
 
 /** Outbox: escalations that could not be sent yet. Never lose a command. */
@@ -36,17 +71,13 @@ function writeOutbox(items: Escalation[]): void {
 }
 
 export async function escalateToClaude(item: Escalation): Promise<EscalationResult> {
-  if (!BACKEND_URL || !DEVICE_TOKEN) {
+  if (!backendConfigured()) {
     writeOutbox([...readOutbox(), item]);
     return { queued: true, error: 'backend not configured yet' };
   }
   try {
-    const res = await fetch(`${BACKEND_URL}/escalations`, {
+    const res = await deviceFetch('/device/escalations', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${DEVICE_TOKEN}`,
-      },
       body: JSON.stringify(item),
     });
     if (!res.ok) throw new Error(`backend ${res.status}`);
@@ -58,17 +89,92 @@ export async function escalateToClaude(item: Escalation): Promise<EscalationResu
   }
 }
 
+/**
+ * Poll for Muse's answer to an escalation. Resolves with the answer, or
+ * null on timeout (caller speaks a fallback / keeps it queued — never hangs
+ * silently). Defaults: check every 5s for up to 3 minutes.
+ */
+export async function pollEscalationAnswer(
+  id: string,
+  { timeoutMs = 180_000, intervalMs = 5_000 }: { timeoutMs?: number; intervalMs?: number } = {},
+): Promise<EscalationAnswer | null> {
+  if (!backendConfigured()) return null;
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const res = await deviceFetch(`/device/escalations/${id}`);
+      if (res.ok) {
+        const data = (await res.json()) as EscalationAnswer;
+        if (data.status === 'answered') return data;
+        if (data.status === 'expired') return null;
+      }
+    } catch {
+      // offline blip: keep polling until the deadline
+    }
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+  return null;
+}
+
+/** Heartbeat so Muse can see battery/storage/last-seen. Fire-and-forget. */
+export async function sendHeartbeat(status: Heartbeat): Promise<boolean> {
+  if (!backendConfigured()) return false;
+  try {
+    const res = await deviceFetch('/device/heartbeat', {
+      method: 'POST',
+      body: JSON.stringify(status),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Fetch Muse's pending commands for the phone (marks them sent server-side). */
+export async function fetchPendingCommands(): Promise<
+  Array<{ id: string; type: string; params: Record<string, unknown> }>
+> {
+  if (!backendConfigured()) return [];
+  try {
+    const res = await deviceFetch('/device/commands/pending');
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      items?: Array<{ id: string; type: string; params: Record<string, unknown> }>;
+    };
+    return data.items ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function postCommandResult(
+  id: string,
+  status: 'done' | 'failed',
+  result?: Record<string, unknown>,
+  error?: string,
+): Promise<boolean> {
+  if (!backendConfigured()) return false;
+  try {
+    const res = await deviceFetch(`/device/commands/${id}/result`, {
+      method: 'POST',
+      body: JSON.stringify({ status, result, error }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Retry queued escalations when connectivity returns. */
 export async function flushOutbox(): Promise<number> {
   const items = readOutbox();
-  if (items.length === 0 || !BACKEND_URL || !DEVICE_TOKEN) return 0;
-  const remaining: Escalation[] = [];
+  if (items.length === 0 || !backendConfigured()) return 0;
+  writeOutbox([]);
   let sent = 0;
   for (const item of items) {
     const result = await escalateToClaude(item);
-    if (result.queued) remaining.push(item);
-    else sent += 1;
+    if (!result.queued) sent += 1;
+    // failures re-queue themselves inside escalateToClaude
   }
-  writeOutbox(remaining);
   return sent;
 }

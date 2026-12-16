@@ -40,6 +40,32 @@ export interface Settings {
   headsUpMinutes: number;
   emergencyPassMinutes: number;
   azanRingtone: string;
+  /** Speak replies aloud (bn-BD voice by default). */
+  voiceReply: boolean;
+  // Prayer module — nothing hard-coded, all editable in Settings.
+  azanEnabled: boolean;
+  prayerReminderIntervalMin: number;
+  prayerReminderMaxCount: number;
+  fajrStrict: boolean;
+  // Focus lock
+  studyStart: string; // "17:00"
+  studyEnd: string;   // "22:00"
+  focusBlockedApps: string[];
+  // Custom phrases (varied, human — Hadi can edit every one)
+  phraseAck: string;
+  phrasePrayerReminder: string;
+  phraseWake: string;
+  // Location for prayer calc (Dhaka default until GPS granted)
+  lat: number;
+  lng: number;
+  locationLabel: string;
+  // Safety / escalation
+  killSwitch: boolean;
+  callScreenEnabled: boolean;
+  noResponseMinutes: number;
+  callScreenRingtone: string;
+  prayerLock: boolean;
+  wakeWordSensitivity: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -51,4 +77,35 @@ export const DEFAULT_SETTINGS: Settings = {
   headsUpMinutes: 5,
   emergencyPassMinutes: 3,
   azanRingtone: 'default',
+  voiceReply: true,
+  azanEnabled: true,
+  prayerReminderIntervalMin: 5,
+  prayerReminderMaxCount: 6,
+  fajrStrict: true,
+  studyStart: '17:00',
+  studyEnd: '22:00',
+  focusBlockedApps: ['facebook', 'youtube', 'instagram'],
+  phraseAck: 'আচ্ছা বস, check করতেছি।',
+  phrasePrayerReminder: 'বস, {prayer}-এর সময় হয়ে গেছে।',
+  phraseWake: 'বস, উঠো। ফজরের সময়।',
+  lat: 23.8103,
+  lng: 90.4125,
+  locationLabel: 'ঢাকা',
+  killSwitch: false,
+  callScreenEnabled: true,
+  noResponseMinutes: 2,
+  callScreenRingtone: 'default',
+  prayerLock: true,
+  wakeWordSensitivity: 5,
 };
+
+export interface Reminder {
+  id: string;
+  text: string;
+  at: number;
+  /** When it should fire (ms epoch); 0 = note only. */
+  fireAt: number;
+  done: boolean;
+  /** Native alarm id, for cancellation. */
+  alarmId?: number;
+}

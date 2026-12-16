@@ -4,4 +4,6 @@
     <string name="title_activity_main">Jarvis</string>
     <string name="package_name">com.hadi.jarvis</string>
     <string name="custom_url_scheme">com.hadi.jarvis</string>
+    <string name="accessibility_service_description">Study/prayer lock and app control for Jarvis</string>
+    <string name="notification_listener_label">Jarvis notifications</string>
 </resources>
