@@ -17,7 +17,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Premium liquid-glass programmatic UI kit. Framework only, no AndroidX.
+ * Minimal professional programmatic UI kit (ChatGPT/Gemini/Drive style). Framework only, no AndroidX.
  * Theme is real: Store "theme" = "dark" | "light" | "system" (default).
  * Every colour below resolves against the active theme at call time, so a
  * theme change + Activity.recreate() re-skins the whole app.
@@ -170,6 +170,7 @@ public final class Ui {
         LinearLayout r = new LinearLayout(c);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setBaselineAligned(false);
         r.setLayoutParams(matchWrap());
         return r;
     }
@@ -180,7 +181,8 @@ public final class Ui {
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
         t.setTextColor(colors(c).text);
         t.setTypeface(Typeface.create("sans", bold ? Typeface.BOLD : Typeface.NORMAL));
-        t.setLineSpacing(dp(c, 3), 1.08f);
+        t.setLineSpacing(dp(c, 2), 1.12f);
+        t.setIncludeFontPadding(true);
         t.setLayoutParams(matchWrap());
         return t;
     }
@@ -205,7 +207,7 @@ public final class Ui {
     /** Primary gradient pill button. */
     public static Button button(Context c, String label, View.OnClickListener onClick) {
         Button b = baseButton(c, label);
-        b.setBackground(pressed(c, accentPill(c)));
+        b.setBackground(pressed(c, solid(c, ACCENT, 14)));
         b.setTextColor(ON_ACCENT);
         b.setOnClickListener(onClick);
         return b;
@@ -214,20 +216,41 @@ public final class Ui {
     /** Quiet glass pill button for secondary actions. */
     public static Button ghostButton(Context c, String label, View.OnClickListener onClick) {
         Button b = baseButton(c, label);
-        b.setBackground(pressed(c, glass(c, 999)));
+        b.setBackground(pressed(c, outline(c, 14)));
         b.setTextColor(colors(c).text);
         b.setOnClickListener(onClick);
         return b;
+    }
+
+    public static GradientDrawable solid(Context c, int fill, int radiusDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.RECTANGLE);
+        g.setCornerRadius(dp(c, radiusDp));
+        g.setColor(fill);
+        return g;
+    }
+
+    public static GradientDrawable outline(Context c, int radiusDp) {
+        Colors col = colors(c);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.RECTANGLE);
+        g.setCornerRadius(dp(c, radiusDp));
+        g.setColor(col.surface);
+        g.setStroke(Math.max(1, dp(c, 1)), col.stroke);
+        return g;
     }
 
     private static Button baseButton(Context c, String label) {
         Button b = new Button(c);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-        b.setTypeface(Typeface.create("sans", Typeface.BOLD));
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+        b.setTypeface(Typeface.create("sans-medium", Typeface.NORMAL));
         b.setMinHeight(dp(c, 48));
-        b.setPadding(dp(c, 18), dp(c, 10), dp(c, 18), dp(c, 10));
+        b.setSingleLine(true);
+        b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
         b.setElevation(dp(c, 0));
         b.setStateListAnimator(null);
         LinearLayout.LayoutParams lp = matchWrap();
@@ -242,7 +265,7 @@ public final class Ui {
         GradientDrawable dim = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 new int[]{0x66000000, 0x66000000});
-        dim.setCornerRadius(dp(c, 999));
+        dim.setCornerRadius(dp(c, 14));
         StateListDrawable s = new StateListDrawable();
         s.addState(new int[]{android.R.attr.state_pressed}, dim);
         s.addState(new int[]{}, down);
@@ -282,7 +305,8 @@ public final class Ui {
         TextView t = text(c, label, 12.5f, true);
         t.setGravity(Gravity.CENTER);
         t.setTextColor(on ? ON_ACCENT : colors(c).muted);
-        t.setBackground(pill(c, on ? ACCENT : colors(c).surface));
+        t.setSingleLine(true);
+        t.setBackground(solid(c, on ? ACCENT : colors(c).inputFill, 999));
         t.setPadding(dp(c, 12), dp(c, 5), dp(c, 12), dp(c, 5));
         t.setLayoutParams(wrapWrap());
         return t;
@@ -302,7 +326,12 @@ public final class Ui {
     public static LinearLayout menuRow(Context c, String glyph, String title,
                                        String subtitle, View.OnClickListener onClick) {
         LinearLayout r = row(c);
-        r.setPadding(dp(c, 4), dp(c, 14), dp(c, 4), dp(c, 14));
+        r.setBackground(outline(c, 14));
+        LinearLayout.LayoutParams rlp = matchWrap();
+        rlp.setMargins(0, dp(c, 4), 0, dp(c, 4));
+        r.setLayoutParams(rlp);
+        r.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 14));
+        r.setMinimumHeight(dp(c, 64));
         r.setClickable(true);
         r.setFocusable(true);
         r.setOnClickListener(onClick);
@@ -332,5 +361,61 @@ public final class Ui {
 
     public static int withAlpha(int color, int alpha) {
         return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color));
+    }
+
+    /** Small real button (solid bg) for list-row actions like Call/Delete. */
+    public static Button smallButton(Context c, String label, boolean primary,
+                                     View.OnClickListener onClick) {
+        Button b = primary ? button(c, label, onClick) : ghostButton(c, label, onClick);
+        b.setMinHeight(dp(c, 44));
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        b.setPadding(dp(c, 14), dp(c, 6), dp(c, 14), dp(c, 6));
+        LinearLayout.LayoutParams lp = wrapWrap();
+        lp.setMargins(dp(c, 8), dp(c, 4), 0, dp(c, 4));
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    /** Stat card: label, big value, detail — Phone/Home dashboards. */
+    public static LinearLayout statCard(Context c, String label, String value, String detail) {
+        LinearLayout card = card(c);
+        card.addView(section(c, label));
+        TextView v = text(c, value == null ? "—" : value, 22f, true);
+        card.addView(v);
+        if (detail != null && !detail.isEmpty()) card.addView(mutedText(c, detail, 13.5f));
+        return card;
+    }
+
+    /** Label/value row inside a card. */
+    public static LinearLayout valueRow(Context c, String label, String value) {
+        LinearLayout r = row(c);
+        TextView l = mutedText(c, label, 14.5f);
+        l.setLayoutParams(weight(1f));
+        r.addView(l);
+        TextView v = text(c, value == null ? "—" : value, 15f, true);
+        v.setLayoutParams(wrapWrap());
+        r.addView(v);
+        return r;
+    }
+
+    /** List row card: title + subtitle + action buttons row. */
+    public static LinearLayout listCard(Context c, String title, String subtitle) {
+        LinearLayout card = card(c);
+        card.addView(text(c, title == null ? "" : title, 16.5f, true));
+        if (subtitle != null && !subtitle.isEmpty())
+            card.addView(mutedText(c, subtitle, 13.5f));
+        return card;
+    }
+
+    /** Horizontal progress bar, 0..100. */
+    public static android.widget.ProgressBar progress(Context c, int pct) {
+        android.widget.ProgressBar pb = new android.widget.ProgressBar(
+                c, null, android.R.attr.progressBarStyleHorizontal);
+        pb.setMax(100);
+        pb.setProgress(Math.max(0, Math.min(100, pct)));
+        LinearLayout.LayoutParams lp = matchWrap();
+        lp.setMargins(0, dp(c, 8), 0, dp(c, 4));
+        pb.setLayoutParams(lp);
+        return pb;
     }
 }

@@ -6,11 +6,7 @@ import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.RadialGradient;
-import android.graphics.Shader;
 import android.location.Location;
 import android.location.LocationManager;
 import android.media.MediaPlayer;
@@ -18,7 +14,6 @@ import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
@@ -50,7 +45,7 @@ import java.util.regex.Pattern;
 
 /**
  * Jarvis — native Java, framework only (no WebView/Capacitor/AndroidX).
- * Bangla-primary liquid-glass UI. All heavy lifting lives in helper classes:
+ * Bangla-primary minimal professional UI. All heavy lifting lives in helper classes:
  * Reflex, Prayer, DeviceInfo, Perms, Models, Backend, Store, FocusStore,
  * Schedule, WakeService. This activity only renders and wires them.
  */
@@ -69,7 +64,6 @@ public class MainActivity extends Activity {
     private String screen = "home";
     private String backTo = null;
 
-    private OrbView orb;
     private EditText commandInput;
     private TextView replyView;
     private TextView micStatus;
@@ -84,7 +78,6 @@ public class MainActivity extends Activity {
     private boolean ringtoneForAzan = false;
     private long schedAt = System.currentTimeMillis() + 60L * 60L * 1000L;
     private TextView schedLabel;
-    private String contactsCache = null;
 
     private interface Str { String get(); }
     private interface OnToggle { void changed(boolean on); }
@@ -102,7 +95,13 @@ public class MainActivity extends Activity {
             }
             try { initTts(); } catch (Throwable ignored) {}
             setContentView(buildScaffold());
-            show("home");
+            if (!Store.b(this, "perm_wizard_done", false)) {
+                Store.putB(this, "perm_wizard_done", true);
+                backTo = "home";
+                show("permissions");
+            } else {
+                show("home");
+            }
             try { startPoll(); } catch (Throwable ignored) {}
         } catch (Throwable t) {
             showFatal(t);
@@ -232,7 +231,7 @@ public class MainActivity extends Activity {
 
     private void show(String target) {
         screen = target;
-        orb = null; commandInput = null; replyView = null; micStatus = null;
+        commandInput = null; replyView = null; micStatus = null;
         if (content == null) return;
         content.removeAllViews();
         try {
@@ -292,23 +291,14 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ home
     private void screenHome() {
-        // Orb card
-        LinearLayout orbCard = Ui.card(this);
-        orbCard.setGravity(Gravity.CENTER_HORIZONTAL);
-        orb = new OrbView(this);
-        int orbSize = Ui.dp(this, Math.max(96, Math.min(260, 168 + Store.i(this, "orb_size", 0))));
-        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(orbSize, orbSize);
-        olp.gravity = Gravity.CENTER_HORIZONTAL;
-        orb.setLayoutParams(olp);
-        orb.setOnClickListener(v -> startListening());
-        orbCard.addView(orb);
-        TextView hello = Ui.text(this, greeting() + ", হাদি", 20f, true);
-        hello.setGravity(Gravity.CENTER);
-        orbCard.addView(hello);
-        micStatus = Ui.mutedText(this, "অর্বে ট্যাপ করে বলুন, অথবা নিচে লিখুন", 13.5f);
-        micStatus.setGravity(Gravity.CENTER);
-        orbCard.addView(micStatus);
-        content.addView(orbCard);
+        LinearLayout helloCard = Ui.card(this);
+        helloCard.addView(Ui.text(this, greeting() + ", হাদি", 24f, true));
+        helloCard.addView(Ui.mutedText(this,
+                "আমি জার্ভিস। বলুন বা লিখুন — কাজটা করে দিচ্ছি।", 14.5f));
+        micStatus = Ui.mutedText(this, "ভয়েস কমান্ড দিতে নিচের বাটন চাপুন", 13.5f);
+        helloCard.addView(micStatus);
+        helloCard.addView(Ui.button(this, "ভয়েস কমান্ড বলুন", v -> startListening()));
+        content.addView(helloCard);
 
         // Reply card
         LinearLayout replyCard = Ui.card(this);
@@ -382,8 +372,18 @@ public class MainActivity extends Activity {
         status.addView(Ui.divider(this));
         TextView focusText = Ui.mutedText(this, "ফোকাস: …", 14f);
         status.addView(focusText);
+        status.addView(Ui.ghostButton(this, "ফোনের বিস্তারিত দেখুন",
+                v -> { backTo = null; show("phone"); }));
         content.addView(status);
-        loadTextAsync(summaryText, () -> DeviceInfo.summary(this),"ফোনের তথ্য পাওয়া যায়নি");
+        loadTextAsync(summaryText, () -> {
+            java.util.List<String[]> r = DeviceInfo.rows(this);
+            StringBuilder sb = new StringBuilder();
+            for (String[] row : r) {
+                if (sb.length() > 0) sb.append("\n");
+                sb.append(row[0]).append(": ").append(row[1]);
+            }
+            return sb.toString();
+        }, "ফোনের তথ্য পাওয়া যায়নি");
         loadTextAsync(focusText, () -> FocusStore.state(this), "ফোকাস: বন্ধ");
     }
 
@@ -462,7 +462,7 @@ public class MainActivity extends Activity {
                     setListeningUi(false, "শোনা যায়নি — আবার চেষ্টা করুন");
                 }
                 public void onResults(Bundle results) {
-                    setListeningUi(false, "অর্বে ট্যাপ করে বলুন, অথবা নিচে লিখুন");
+                    setListeningUi(false, "ভয়েস কমান্ড দিতে বাটন চাপুন");
                     ArrayList<String> heard = results.getStringArrayList(
                             SpeechRecognizer.RESULTS_RECOGNITION);
                     if (heard != null && !heard.isEmpty()) {
@@ -494,7 +494,6 @@ public class MainActivity extends Activity {
 
     private void setListeningUi(boolean on, String status) {
         listening = on;
-        if (orb != null) orb.setListening(on);
         if (micStatus != null) micStatus.setText(status);
     }
 
@@ -518,63 +517,6 @@ public class MainActivity extends Activity {
             else toast("মাইক্রোফোন অনুমতি ছাড়া ভয়েস চলবে না");
         } else if (code == REQ_LOCATION && ok) {
             useCurrentLocation();
-        }
-    }
-
-    /** Pulsing liquid orb — the face of Jarvis. */
-    private static class OrbView extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private boolean listening = false;
-
-        OrbView(android.content.Context c) { super(c); }
-        void setListening(boolean on) { listening = on; invalidate(); }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            try { drawOrb(canvas); } catch (Throwable ignored) {}
-        }
-
-        private void drawOrb(Canvas canvas) {
-            float cx = getWidth() / 2f, cy = getHeight() / 2f;
-            float base = Math.min(cx, cy);
-            if (base <= 1f) return;
-            float t = (SystemClock.uptimeMillis() % 2400) / 2400f;
-            float pulse = 0.92f + 0.08f * (float) Math.sin(t * Math.PI * 2);
-            if (listening) pulse = 0.96f + 0.10f * (float) Math.sin(t * Math.PI * 6);
-
-            // Halo
-            paint.setShader(new RadialGradient(cx, cy, base,
-                    new int[]{Ui.withAlpha(Ui.ACCENT, 90),
-                            Color.TRANSPARENT},
-                    new float[]{0.55f, 1f}, Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx, cy, base, paint);
-
-            // Body
-            float r = base * 0.72f * pulse;
-            paint.setShader(new RadialGradient(cx - r * 0.35f, cy - r * 0.4f, r * 1.5f,
-                    new int[]{0xFFD7F5EF, Ui.ACCENT, Ui.ACCENT, Ui.ACCENT},
-                    new float[]{0f, 0.35f, 0.75f, 1f}, Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx, cy, r, paint);
-
-            // Glass highlight
-            paint.setShader(new RadialGradient(cx - r * 0.38f, cy - r * 0.45f, r * 0.55f,
-                    new int[]{0xCCFFFFFF, Color.TRANSPARENT},
-                    new float[]{0f, 1f}, Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx - r * 0.38f, cy - r * 0.45f, r * 0.55f, paint);
-
-            // Orbit ring
-            paint.setShader(null);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(base * 0.02f);
-            paint.setColor(Ui.withAlpha(Ui.ACCENT, listening ? 230 : 150));
-            float ring = base * 0.86f;
-            float start = (SystemClock.uptimeMillis() % 9000) / 9000f * 360f;
-            canvas.drawArc(cx - ring, cy - ring, cx + ring, cy + ring,
-                    start, 110f, false, paint);
-            canvas.drawArc(cx - ring, cy - ring, cx + ring, cy + ring,
-                    start + 180f, 70f, false, paint);
-            paint.setStyle(Paint.Style.FILL);
-            postInvalidateDelayed(50);
         }
     }
 
@@ -635,8 +577,9 @@ public class MainActivity extends Activity {
         // Summary card: next prayer, streak, today's progress, qaza total
         LinearLayout summary = Ui.card(this);
         String next = nextPrayer(names, times, total);
+        summary.addView(Ui.section(this, "পরবর্তী নামাজ"));
         summary.addView(Ui.text(this,
-                next != null ? "পরবর্তী: " + next : "আজকের সব ওয়াক্ত শেষ", 19f, true));
+                next != null ? next : "আজকের সব ওয়াক্ত শেষ", 26f, true));
         int doneToday = 0, loggableCount = 0, qazaTotal = 0;
         Calendar today = Calendar.getInstance();
         for (int i = 0; i < total; i++) {
@@ -655,47 +598,48 @@ public class MainActivity extends Activity {
             content.addView(err);
         }
 
-        // Times + log + qaza
-        LinearLayout list = Ui.card(this);
+        // Times + log + qaza — each waqt its own clear card
+        String nextName = next == null ? "" : next.split(" ")[0];
         for (int i = 0; i < total; i++) {
             final int idx = i;
+            boolean isNext = prayerNameBn(names[i], i).equals(nextName);
+            LinearLayout card = Ui.card(this);
+            if (isNext) {
+                card.setBackground(Ui.outline(this, 20));
+                card.addView(Ui.chip(this, "পরবর্তী নামাজ", true));
+            }
             LinearLayout row = Ui.row(this);
             LinearLayout texts = new LinearLayout(this);
             texts.setOrientation(LinearLayout.VERTICAL);
             texts.setLayoutParams(Ui.weight(1f));
-            texts.addView(Ui.text(this, prayerNameBn(names[i], i), 17f, true));
-            texts.addView(Ui.mutedText(this, times[i], 14f));
+            texts.addView(Ui.text(this, prayerNameBn(names[i], i), 20f, true));
+            texts.addView(Ui.mutedText(this,
+                    loggable(i, total) ? "নামাজের সময়" : "সূর্যোদয় — নামাজের ওয়াক্ত নয়", 13f));
             row.addView(texts);
+            TextView time = Ui.text(this, times[i], 24f, true);
+            time.setLayoutParams(Ui.wrapWrap());
+            row.addView(time);
+            card.addView(row);
             if (loggable(i, total)) {
                 boolean done = Store.b(this, prayerKey(today, i), false);
-                Button log = done
-                        ? Ui.button(this, " পড়েছি", v -> togglePrayerLog(idx))
-                        : Ui.ghostButton(this, "লগ করুন", v -> togglePrayerLog(idx));
-                log.setLayoutParams(Ui.wrapWrap());
-                row.addView(log);
-            } else {
-                row.addView(Ui.chip(this, "সূর্যোদয়", false));
-            }
-            list.addView(row);
-
-            if (loggable(i, total)) {
+                card.addView(done
+                        ? Ui.button(this, "পড়েছি — লগ হয়েছে (বাতিল করতে চাপুন)",
+                                v -> togglePrayerLog(idx))
+                        : Ui.ghostButton(this, "নামাজ পড়েছি — লগ করুন",
+                                v -> togglePrayerLog(idx)));
                 LinearLayout qaza = Ui.row(this);
-                TextView qLabel = Ui.mutedText(this,"কাজা বাকি: " + Store.i(this, "qaza_" + i, 0), 13.5f);
+                TextView qLabel = Ui.mutedText(this,
+                        "কাজা বাকি: " + Store.i(this, "qaza_" + i, 0) + " ওয়াক্ত", 14f);
                 qLabel.setLayoutParams(Ui.weight(1f));
                 qaza.addView(qLabel);
-                Button minus = Ui.ghostButton(this, "−", v -> changeQaza(idx, -1));
-                minus.setLayoutParams(Ui.wrapWrap());
-                Button plus = Ui.ghostButton(this, "+", v -> changeQaza(idx, 1));
-                LinearLayout.LayoutParams plp = Ui.wrapWrap();
-                plp.setMargins(Ui.dp(this, 8), 0, 0, 0);
-                plus.setLayoutParams(plp);
-                qaza.addView(minus);
-                qaza.addView(plus);
-                list.addView(qaza);
+                qaza.addView(Ui.smallButton(this, "কাজা −১", false,
+                        v -> changeQaza(idx, -1)));
+                qaza.addView(Ui.smallButton(this, "কাজা +১", false,
+                        v -> changeQaza(idx, 1)));
+                card.addView(qaza);
             }
-            if (i < total - 1) list.addView(Ui.divider(this));
+            content.addView(card);
         }
-        content.addView(list);
 
         // Location
         content.addView(Ui.section(this, "অবস্থান"));
@@ -875,30 +819,62 @@ public class MainActivity extends Activity {
     private void screenPhone() {
         addTitle("ফোন", "ডিভাইসের অবস্থা ও ব্যবস্থাপনা");
 
-        LinearLayout summary = Ui.card(this);
-        summary.addView(Ui.section(this, "ডিভাইস"));
-        TextView sumText = Ui.text(this, "লোড হচ্ছে…", 15f, false);
-        sumText.setTextIsSelectable(true);
-        summary.addView(sumText);
-        content.addView(summary);
-        loadTextAsync(sumText, () -> DeviceInfo.summary(this), "তথ্য পাওয়া যায়নি");
+        content.addView(Ui.section(this, "ডিভাইসের অবস্থা"));
+        final LinearLayout stats = new LinearLayout(this);
+        stats.setOrientation(LinearLayout.VERTICAL);
+        stats.addView(Ui.statCard(this, "অবস্থা", "লোড হচ্ছে…", ""));
+        content.addView(stats);
 
-        LinearLayout usage = Ui.card(this);
-        usage.addView(Ui.section(this, "ব্যবহার"));
-        TextView useText = Ui.text(this, "লোড হচ্ছে…", 15f, false);
-        useText.setTextIsSelectable(true);
-        usage.addView(useText);
-        content.addView(usage);
-        loadTextAsync(useText, () -> DeviceInfo.usage(this),"ব্যবহারের তথ্য পাওয়া যায়নি");
+        content.addView(Ui.section(this, "ব্যবহার"));
+        final LinearLayout usageBox = new LinearLayout(this);
+        usageBox.setOrientation(LinearLayout.VERTICAL);
+        usageBox.addView(Ui.statCard(this, "ব্যবহার", "লোড হচ্ছে…", ""));
+        content.addView(usageBox);
 
-        content.addView(Ui.button(this, "↻  রিফ্রেশ", v -> show("phone")));
+        new Thread(() -> {
+            java.util.List<String[]> rows;
+            java.util.List<String[]> urows;
+            try { rows = DeviceInfo.rows(this); } catch (Throwable e) { rows = null; }
+            try { urows = DeviceInfo.usageRows(this); } catch (Throwable e) { urows = null; }
+            final java.util.List<String[]> fr = rows, fu = urows;
+            runOnUiThread(() -> {
+                if (stats.getParent() == null) return;
+                stats.removeAllViews();
+                if (fr == null || fr.isEmpty()) {
+                    stats.addView(Ui.statCard(this, "ডিভাইস", "তথ্য পাওয়া যায়নি", ""));
+                } else {
+                    for (String[] r : fr) {
+                        LinearLayout card = Ui.statCard(this, r[0], r[1],
+                                r.length > 2 ? r[2] : "");
+                        card.addView(phoneActionFor(r[0]));
+                        stats.addView(card);
+                    }
+                }
+                usageBox.removeAllViews();
+                if (fu == null || fu.isEmpty()) {
+                    LinearLayout c = Ui.statCard(this, "ব্যবহার",
+                            "তথ্য পাওয়া যায়নি",
+                            "Usage access অনুমতি দিলে অ্যাপভিত্তিক হিসাব দেখা যাবে");
+                    c.addView(Ui.button(this, "অনুমতি দিন",
+                            v -> go("permissions", "phone")));
+                    usageBox.addView(c);
+                } else {
+                    for (String[] r : fu) {
+                        usageBox.addView(Ui.statCard(this, r[0], r[1],
+                                r.length > 2 ? r[2] : ""));
+                    }
+                }
+            });
+        }, "jarvis-phone").start();
+
+        content.addView(Ui.button(this, "রিফ্রেশ করুন", v -> show("phone")));
 
         content.addView(Ui.section(this, "ব্যবস্থাপনা"));
         LinearLayout menu = Ui.card(this);
-        menu.addView(Ui.menuRow(this, "", "কন্ট্যাক্টস", "সংরক্ষিত নম্বর ও নাম",
+        menu.addView(Ui.menuRow(this, "", "কন্ট্যাক্টস", "নাম খুঁজুন, কল বা মেসেজ করুন",
                 v -> go("contacts", "phone")));
         menu.addView(Ui.divider(this));
-        menu.addView(Ui.menuRow(this, "", "অর্গানাইজার", "ফাইল ও স্টোরেজের সারসংক্ষেপ",
+        menu.addView(Ui.menuRow(this, "", "অর্গানাইজার", "ফাইল, বড় ফাইল ও ডুপ্লিকেট",
                 v -> go("organizer", "phone")));
         menu.addView(Ui.divider(this));
         menu.addView(Ui.menuRow(this, "", "অনুমতি", "কোন অনুমতি দেওয়া আছে",
@@ -906,7 +882,36 @@ public class MainActivity extends Activity {
         menu.addView(Ui.divider(this));
         menu.addView(Ui.menuRow(this, "", "নোটিফিকেশন", "নোটিফিকেশন অ্যাক্সেস ও নিয়ম",
                 v -> go("notifications", "phone")));
+        menu.addView(Ui.divider(this));
+        menu.addView(Ui.menuRow(this, "", "স্টোরেজ সেটিংস", "ফোনের স্টোরেজ ব্যবস্থাপনা খুলুন",
+                v -> openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)));
+        menu.addView(Ui.divider(this));
+        menu.addView(Ui.menuRow(this, "", "ব্যাটারি সেটিংস", "ব্যাটারি ও পাওয়ার সেটিংস খুলুন",
+                v -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS)));
         content.addView(menu);
+    }
+
+    private Button phoneActionFor(String label) {
+        String l = label == null ? "" : label.toLowerCase(Locale.ROOT);
+        if (l.contains("storage") || l.contains("স্টোরেজ")) {
+            return Ui.ghostButton(this, "স্টোরেজ খুলুন",
+                    v -> openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS));
+        }
+        if (l.contains("battery") || l.contains("ব্যাটারি")) {
+            return Ui.ghostButton(this, "ব্যাটারি সেটিংস",
+                    v -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS));
+        }
+        if (l.contains("network") || l.contains("নেটওয়ার্ক") || l.contains("wi")) {
+            return Ui.ghostButton(this, "নেটওয়ার্ক সেটিংস",
+                    v -> openSettings(Settings.ACTION_WIRELESS_SETTINGS));
+        }
+        return Ui.ghostButton(this, "ফোন সেটিংস",
+                v -> openSettings(Settings.ACTION_SETTINGS));
+    }
+
+    private void openSettings(String action) {
+        try { startActivity(new Intent(action)); }
+        catch (Throwable e) { toast("সেটিংস খোলা গেল না"); }
     }
 
     // ------------------------------------------------------------------ more
@@ -985,57 +990,131 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void screenContacts() {
-        addTitle("কন্ট্যাক্টস", "নাম লিখে খুঁজুন");
-        LinearLayout card = Ui.card(this);
-        final EditText search = Ui.input(this, "খুঁজুন… যেমন: আম্মু");
-        final TextView results = Ui.text(this, "লোড হচ্ছে…", 15f, false);
-        results.setTextIsSelectable(true);
-        card.addView(search);
-        card.addView(Ui.divider(this));
-        card.addView(results);
-        content.addView(card);
+    private java.util.List<DeviceInfo.Contact> contactsListCache = null;
 
-        Runnable render = () -> {
-            String all = contactsCache == null ? "" : contactsCache;
-            String q = search.getText().toString().trim().toLowerCase(Locale.ROOT);
-            if (q.isEmpty()) { results.setText(all); return; }
-            StringBuilder sb = new StringBuilder();
-            for (String line : all.split("\n")) {
-                if (line.toLowerCase(Locale.ROOT).contains(q)) sb.append(line).append('\n');
+    private void screenContacts() {
+        addTitle("কন্ট্যাক্টস", "নাম বা নম্বর লিখে খুঁজুন, তারপর কল বা মেসেজ করুন");
+        LinearLayout searchCard = Ui.card(this);
+        final EditText search = Ui.input(this, "খুঁজুন… যেমন: আম্মু বা 017");
+        searchCard.addView(search);
+        searchCard.addView(Ui.ghostButton(this, "আবার লোড করুন", v -> {
+            contactsListCache = null;
+            show("contacts");
+        }));
+        content.addView(searchCard);
+
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.addView(Ui.statCard(this, "কন্ট্যাক্টস", "লোড হচ্ছে…", ""));
+        content.addView(list);
+
+        final Runnable render = () -> {
+            list.removeAllViews();
+            java.util.List<DeviceInfo.Contact> all = contactsListCache;
+            if (all == null) {
+                list.addView(Ui.statCard(this, "কন্ট্যাক্টস", "লোড হচ্ছে…", ""));
+                return;
             }
-            results.setText(sb.length() == 0 ? "কিছু পাওয়া যায়নি" : sb.toString().trim());
+            String q = search.getText().toString().trim().toLowerCase(Locale.ROOT);
+            int shown = 0;
+            for (DeviceInfo.Contact ct : all) {
+                if (!q.isEmpty()
+                        && !ct.name.toLowerCase(Locale.ROOT).contains(q)
+                        && !ct.number.toLowerCase(Locale.ROOT).contains(q)) continue;
+                if (++shown > 100) break;
+                LinearLayout card = Ui.listCard(this, ct.name, ct.number);
+                LinearLayout actions = Ui.row(this);
+                final String num = ct.number;
+                Button call = Ui.button(this, "কল করুন", v -> dial(num));
+                call.setLayoutParams(Ui.weight(1f));
+                Button msg = Ui.ghostButton(this, "মেসেজ", v -> sms(num));
+                LinearLayout.LayoutParams mlp = Ui.weight(1f);
+                mlp.setMargins(Ui.dp(this, 10), Ui.dp(this, 4), 0, Ui.dp(this, 4));
+                msg.setLayoutParams(mlp);
+                actions.addView(call);
+                actions.addView(msg);
+                card.addView(actions);
+                list.addView(card);
+            }
+            if (shown == 0) {
+                LinearLayout empty = Ui.card(this);
+                empty.addView(Ui.text(this, all.isEmpty()
+                        ? "কোনো কন্ট্যাক্ট পাওয়া যায়নি" : "খোঁজে কিছু মেলেনি", 16f, true));
+                empty.addView(Ui.mutedText(this,
+                        "Contacts অনুমতি দেওয়া আছে কিনা দেখুন", 13.5f));
+                empty.addView(Ui.button(this, "অনুমতি দেখুন",
+                        v -> go("permissions", "contacts")));
+                list.addView(empty);
+            } else {
+                list.addView(Ui.mutedText(this,
+                        "দেখানো হচ্ছে " + Math.min(shown, 100) + "টি কন্ট্যাক্ট", 13f));
+            }
         };
         search.addTextChangedListener(new TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
-            public void onTextChanged(CharSequence s, int a, int b, int c) { render.run(); }
-            public void afterTextChanged(Editable s) {}
+            public void beforeTextChanged(CharSequence s2, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s2, int a, int b, int c) { render.run(); }
+            public void afterTextChanged(Editable s2) {}
         });
-        if (contactsCache != null) {
+        if (contactsListCache != null) {
             render.run();
         } else {
-            // Heavy read off the UI thread; P30 stays smooth.
             new Thread(() -> {
-                String loaded = safe(() -> DeviceInfo.contacts(this),"কন্ট্যাক্ট পড়া গেল না — অনুমতি আছে তো?");
-                contactsCache = loaded;
+                java.util.List<DeviceInfo.Contact> loaded;
+                try { loaded = DeviceInfo.contactsList(this); }
+                catch (Throwable e) { loaded = new ArrayList<>(); }
+                contactsListCache = loaded == null ? new ArrayList<>() : loaded;
                 runOnUiThread(render);
             }, "jarvis-contacts").start();
         }
-        content.addView(Ui.ghostButton(this, "↻  আবার লোড করুন", v -> {
-            contactsCache = null;
-            show("contacts");
-        }));
+    }
+
+    private void dial(String number) {
+        try {
+            startActivity(new Intent(Intent.ACTION_DIAL,
+                    Uri.parse("tel:" + Uri.encode(number))));
+        } catch (Throwable e) { toast("ডায়ালার খোলা গেল না"); }
+    }
+
+    private void sms(String number) {
+        try {
+            startActivity(new Intent(Intent.ACTION_SENDTO,
+                    Uri.parse("smsto:" + Uri.encode(number))));
+        } catch (Throwable e) { toast("মেসেজ অ্যাপ খোলা গেল না"); }
     }
 
     private void screenOrganizer() {
-        addTitle("অর্গানাইজার", "ফাইল ও স্টোরেজের সারসংক্ষেপ");
-        LinearLayout card = Ui.card(this);
-        TextView body = Ui.text(this, "লোড হচ্ছে…", 15f, false);
-        body.setTextIsSelectable(true);
-        card.addView(body);
-        content.addView(card);
-        loadTextAsync(body, () -> DeviceInfo.organizer(this),"অর্গানাইজারের তথ্য পাওয়া যায়নি");
-        content.addView(Ui.button(this, "↻  রিফ্রেশ", v -> show("organizer")));
+        addTitle("অর্গানাইজার", "ফাইল ও স্টোরেজ — বড় ফাইল ও ডুপ্লিকেট এক নজরে");
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.addView(Ui.statCard(this, "অর্গানাইজার", "স্ক্যান হচ্ছে…", ""));
+        content.addView(list);
+        new Thread(() -> {
+            java.util.List<String[]> rows;
+            try { rows = DeviceInfo.organizerRows(this); }
+            catch (Throwable e) { rows = null; }
+            final java.util.List<String[]> fr = rows;
+            runOnUiThread(() -> {
+                if (list.getParent() == null) return;
+                list.removeAllViews();
+                if (fr == null || fr.isEmpty()) {
+                    LinearLayout c = Ui.card(this);
+                    c.addView(Ui.text(this, "ফাইলের হিসাব পাওয়া যায়নি", 16f, true));
+                    c.addView(Ui.mutedText(this,
+                            "Storage অনুমতি দিলে আরও ভালো হিসাব পাওয়া যাবে", 13.5f));
+                    c.addView(Ui.button(this, "অনুমতি দেখুন",
+                            v -> go("permissions", "organizer")));
+                    list.addView(c);
+                    return;
+                }
+                for (String[] r : fr) {
+                    list.addView(Ui.statCard(this, r[0], r[1],
+                            r.length > 2 ? r[2] : ""));
+                }
+            });
+        }, "jarvis-organizer").start();
+        content.addView(Ui.button(this, "আবার স্ক্যান করুন", v -> show("organizer")));
+        content.addView(Ui.ghostButton(this, "স্টোরেজ সেটিংস খুলুন",
+                v -> openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)));
     }
 
     private void screenNotifications() {
@@ -1134,13 +1213,26 @@ public class MainActivity extends Activity {
         }));
         content.addView(add);
 
-        content.addView(Ui.section(this, "নির্ধারিত"));
-        LinearLayout list = Ui.card(this);
-        TextView body = Ui.text(this, "লোড হচ্ছে…", 15f, false);
-        body.setTextIsSelectable(true);
-        list.addView(body);
-        content.addView(list);
-        loadTextAsync(body, () -> Schedule.text(this), "কিছু নির্ধারিত নেই");
+        content.addView(Ui.section(this, "নির্ধারিত কাজ"));
+        java.util.List<Schedule.Item> items;
+        try { items = Schedule.items(this); } catch (Throwable e) { items = null; }
+        if (items == null || items.isEmpty()) {
+            content.addView(Ui.statCard(this, "শিডিউল", "কিছু নির্ধারিত নেই",
+                    "উপরে কাজের নাম ও সময় দিয়ে যোগ করুন"));
+        } else {
+            for (Schedule.Item it : items) {
+                final long id = it.id;
+                String when = new SimpleDateFormat("EEEE, d MMMM, h:mm a",
+                        new Locale("bn", "BD")).format(new java.util.Date(it.at));
+                LinearLayout card = Ui.listCard(this, it.title, when);
+                card.addView(Ui.ghostButton(this, "বাতিল করুন", v -> {
+                    try { Schedule.cancel(this, id); } catch (Throwable ignored) {}
+                    toast("বাতিল হয়েছে");
+                    show("schedule");
+                }));
+                content.addView(card);
+            }
+        }
     }
 
     private void updateSchedLabel() {
@@ -1152,13 +1244,27 @@ public class MainActivity extends Activity {
 
     private void screenHistory() {
         addTitle("ইতিহাস", "আগের কমান্ড ও জার্ভিসের উত্তর");
-        LinearLayout card = Ui.card(this);
-        TextView body = Ui.text(this, "লোড হচ্ছে…", 15f, false);
-        body.setTextIsSelectable(true);
-        card.addView(body);
-        content.addView(card);
-        loadTextAsync(body, () -> Store.historyText(this), "এখনো কোনো ইতিহাস নেই");
-        content.addView(Ui.button(this, "↻  রিফ্রেশ", v -> show("history")));
+        String all = safe(() -> Store.historyText(this), "");
+        String[] lines = all == null ? new String[0] : all.split("\n");
+        boolean any = false;
+        for (String line : lines) {
+            if (line == null || line.trim().isEmpty()) continue;
+            any = true;
+            boolean mine = line.trim().startsWith("আপনি:");
+            LinearLayout card = Ui.listCard(this,
+                    mine ? "আপনি" : "জার্ভিস", line.trim());
+            content.addView(card);
+        }
+        if (!any) {
+            content.addView(Ui.statCard(this, "ইতিহাস", "এখনো কিছু নেই",
+                    "হোম থেকে কমান্ড দিলে এখানে জমা হবে"));
+        }
+        content.addView(Ui.button(this, "রিফ্রেশ করুন", v -> show("history")));
+        content.addView(Ui.ghostButton(this, "ইতিহাস মুছে ফেলুন", v -> {
+            Store.remove(this, "history");
+            toast("ইতিহাস মুছে গেছে");
+            show("history");
+        }));
     }
 
     private void screenPairing() {
@@ -1202,12 +1308,11 @@ public class MainActivity extends Activity {
         theme.addView(Ui.mutedText(this, "বর্তমান: " + themeName(current), 13.5f));
         content.addView(theme);
 
-        content.addView(Ui.section(this, "ভয়েস ও অর্ব"));
+        content.addView(Ui.section(this, "ভয়েস"));
         LinearLayout voice = Ui.card(this);
         sliderRow(voice, "কণ্ঠের গতি", "voice_rate", 50, 150, 100, "%");
         sliderRow(voice, "কণ্ঠের পিচ", "voice_pitch", 50, 150, 100, "%");
-        sliderRow(voice, "অর্বের আকার", "orb_size", 0, 60, 0, "");
-        voice.addView(Ui.ghostButton(this, " কণ্ঠ পরীক্ষা করুন",
+                voice.addView(Ui.ghostButton(this, " কণ্ঠ পরীক্ষা করুন",
                 v -> speak("আসসালামু আলাইকুম হাদি, আমি জার্ভিস। শুনতে পাচ্ছেন তো?")));
         content.addView(voice);
 
@@ -1386,18 +1491,7 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- backend
     private void startPoll() {
-        try {
-            Backend.poll(this, msg -> runOnUiThread(() -> {
-                if (msg == null || msg.trim().isEmpty()) return;
-                String m = msg.trim();
-                Store.history(this, "Muse: " + m);
-                setReply(m);
-                toast("Muse থেকে বার্তা এসেছে");
-                if (Store.b(this, "tts_reply", true)) speak(m);
-            }));
-        } catch (Throwable ignored) {
-            // Pairing not set up yet — stay silent, home must never crash.
-        }
+        JarvisService.startSync(this);
     }
 
     // ---------------------------------------------------------------- helpers

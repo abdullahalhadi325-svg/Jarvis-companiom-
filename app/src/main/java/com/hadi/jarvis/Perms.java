@@ -62,19 +62,26 @@ public final class Perms {
         int grantedCount = 0;
         for (Row r : rows) if (r.granted) grantedCount++;
 
+        LinearLayout headCard = Ui.card(a);
+        LinearLayout headTop = Ui.row(a);
         TextView head = Ui.text(a,"Permissions — " + grantedCount + "/" + rows.size() + " দেওয়া আছে",
                 16f, true);
-        container.addView(head);
-        container.addView(Ui.mutedText(a,"প্রতিটা permission তুমি নিজে Allow চাপলেই চালু হবে। "+ "কোনটা কেন লাগে, পাশে লেখা আছে।", 13f));
+        head.setLayoutParams(Ui.weight(1f));
+        headTop.addView(head);
+        headTop.addView(Ui.chip(a, grantedCount + "/" + rows.size(),
+                grantedCount == rows.size()));
+        headCard.addView(headTop);
+        headCard.addView(Ui.mutedText(a,"প্রতিটা permission তুমি নিজে Allow চাপলেই চালু হবে — কিছুই auto-grant হয় না। "+ "কোনটা কেন লাগে, প্রতিটা কার্ডে লেখা আছে। Runtime permission-এ Grant, special access-এ Open বাটন সেটিংসে নিয়ে যাবে।", 13f));
 
-        Button refreshBtn = Ui.ghostButton(a, "↻ Refresh states",
+        Button refreshBtn = Ui.ghostButton(a, "↻ Refresh — অবস্থা আবার দেখো",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         list(a, container, refresh);
                         if (refresh != null) refresh.run();
                     }
                 });
-        container.addView(refreshBtn);
+        headCard.addView(refreshBtn);
+        container.addView(headCard);
 
         // One-tap request for every missing runtime permission at once.
         final List<String> missingRuntime = new ArrayList<>();
@@ -96,7 +103,7 @@ public final class Perms {
                             postRefresh(a, container, refresh);
                         }
                     });
-            container.addView(all);
+            headCard.addView(all);
         }
 
         for (final Row r : rows) {
@@ -105,13 +112,18 @@ public final class Perms {
             TextView title = Ui.text(a, r.title, 15.5f, true);
             title.setLayoutParams(Ui.weight(1f));
             top.addView(title);
-            top.addView(Ui.chip(a, r.granted ? " দেওয়া আছে" : "দেওয়া হয়নি",
+            top.addView(Ui.chip(a, r.granted ? "✓ দেওয়া আছে" : "✗ দেওয়া হয়নি",
                     r.granted));
             card.addView(top);
             card.addView(Ui.mutedText(a, r.why, 13f));
 
             if (!r.granted) {
-                Button grant = Ui.button(a, "Grant — " + r.title,
+                // Runtime => in-place Grant dialog; special access => Open
+                // the exact system settings screen. Both real Ui.button.
+                String label = r.runtime != null
+                        ? "Grant — " + r.title
+                        : "Open — " + r.title + " সেটিংসে গিয়ে চালু করো";
+                Button grant = Ui.button(a, label,
                         new View.OnClickListener() {
                             @Override public void onClick(View v) {
                                 grant(a, r);
@@ -120,6 +132,18 @@ public final class Perms {
                         });
                 grant.setGravity(Gravity.CENTER);
                 card.addView(grant);
+            } else {
+                // Already granted: real ghost Open button to view/change it
+                // in system settings (special screen, else app details).
+                Button open = Ui.ghostButton(a, "Open — সেটিংসে দেখো / বদলাও",
+                        new View.OnClickListener() {
+                            @Override public void onClick(View v) {
+                                openSettings(a, r);
+                                postRefresh(a, container, refresh);
+                            }
+                        });
+                open.setGravity(Gravity.CENTER);
+                card.addView(open);
             }
             container.addView(card);
         }
@@ -158,6 +182,28 @@ public final class Perms {
                         Uri.parse("package:" + a.getPackageName())));
             } catch (Exception e2) {
                 Toast.makeText(a, "Settings খোলা যায়নি — manually দাও।",
+                        Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    /** Open the settings screen for an already-granted row. */
+    private static void openSettings(Activity a, Row r) {
+        try {
+            if (r.settings != null) {
+                a.startActivity(r.settings);
+                return;
+            }
+            a.startActivity(new Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + a.getPackageName())));
+        } catch (Exception e) {
+            try {
+                a.startActivity(new Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + a.getPackageName())));
+            } catch (Exception e2) {
+                Toast.makeText(a, "Settings খোলা যায়নি — manually দেখো।",
                         Toast.LENGTH_LONG).show();
             }
         }

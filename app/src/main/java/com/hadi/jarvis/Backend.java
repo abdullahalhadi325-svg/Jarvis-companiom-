@@ -1,7 +1,15 @@
 package com.hadi.jarvis;
-import android.app.Activity;import android.content.Context;import android.content.Intent;import android.hardware.camera2.CameraManager;import android.net.Uri;import android.os.BatteryManager;import android.widget.*;
+import android.app.Activity;import android.content.Context;import android.content.Intent;import android.hardware.camera2.CameraManager;import android.os.BatteryManager;import android.text.InputType;import android.widget.*;
 import org.json.*;
 import java.io.*;import java.net.*;
+
+/**
+ * Muse pairing (backend): clear Bangla card with labelled, editable
+ * Backend URL + device token fields, a status chip, Save + Test and
+ * Pending-command buttons (all real Ui.button / Ui.ghostButton with bg).
+ * The URL below is only a default — whatever Hadi types in the field is
+ * saved to Store and used; clearing it falls back to the default.
+ */
 public final class Backend{
  public interface Cb{void msg(String s);}
  private static final String DEF="https://eoaiibfadxhqkfmggthn.supabase.co/functions/v1/jarvis-api";
@@ -21,35 +29,69 @@ public final class Backend{
   while((l=r.readLine())!=null)sb.append(l);r.close();
   if(code>=400)throw new Exception("HTTP "+code+" "+sb.toString());
   return sb.toString();}
- public static void screen(final Activity a,LinearLayout box){
+ private static TextView fieldLabel(Activity a,String s){TextView t=Ui.text(a,s,13.5f,true);t.setTextColor(Ui.muted(a));return t;}
+ private static void setStatus(Activity a,TextView st,String msg){Store.put(a,"backend_status",msg);if(st!=null)st.setText(msg);}
+ private static void updateChip(Activity a,TextView chip){
+  boolean on=paired(a);chip.setText(on?"✓ Token সেভ আছে":"Token দেওয়া হয়নি");
+  chip.setTextColor(on?Ui.ON_ACCENT:Ui.muted(a));
+  chip.setBackground(Ui.solid(a,on?Ui.ACCENT:Ui.colors(a).inputFill,999));}
+ public static void screen(final Activity a,final LinearLayout box){
+  box.removeAllViews();box.setOrientation(LinearLayout.VERTICAL);
   try{
-   LinearLayout card=Ui.card(a);card.addView(Ui.text(a,"Muse pairing",18,true));
-   card.addView(Ui.mutedText(a,paired(a)?"Token save ache — Test koro":"Pair kora nai — device token paste koro",13));
-   final EditText u=Ui.input(a,"Backend URL");u.setText(url(a));card.addView(u);
-   final EditText t=Ui.input(a,"Device token paste koro");t.setInputType(145);t.setSingleLine(false);t.setLongClickable(true);t.setTextIsSelectable(true);t.setText(token(a));card.addView(t);
-   final TextView st=Ui.mutedText(a,"",13);card.addView(st);
-   card.addView(Ui.button(a,"Save + Test connection",v->{
-    Store.put(a,"backend_url",u.getText().toString().trim());Store.put(a,"device_token",t.getText().toString().trim());
-    st.setText("Test hocche…");heartbeat(a,msg->a.runOnUiThread(()->st.setText(msg)));}));
-   card.addView(Ui.ghostButton(a,"Pending command check",v->pollOnce(a,msg->a.runOnUiThread(()->st.setText(msg)))));
+   LinearLayout card=Ui.card(a);
+   LinearLayout top=Ui.row(a);TextView title=Ui.text(a,"Muse পেয়ারিং",18,true);title.setLayoutParams(Ui.weight(1f));top.addView(title);
+   final TextView chip=Ui.chip(a,"",paired(a));updateChip(a,chip);top.addView(chip);card.addView(top);
+   card.addView(Ui.mutedText(a,"জার্ভিসকে Muse-এর সাথে যুক্ত করো — তাহলে বড় প্রশ্নের উত্তর, pending command আর sync কাজ করবে।",13.5f));
+   card.addView(Ui.mutedText(a,"১) নিচে device token paste করো  ২) Save + Test চাপো  ৩) \"Connected\" দেখলেই পেয়ারিং শেষ।",13.5f));
+   card.addView(fieldLabel(a,"Backend URL (editable — default দেওয়া আছে, বদলাতে পারো)"));
+   final EditText u=Ui.input(a,"Backend URL");u.setSingleLine(true);u.setText(url(a));card.addView(u);
+   card.addView(fieldLabel(a,"Device token (paste করো — কারো সাথে শেয়ার করো না)"));
+   final EditText t=Ui.input(a,"Device token paste করো");
+   t.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+   t.setSingleLine(true);t.setLongClickable(true);t.setTextIsSelectable(true);t.setText(token(a));card.addView(t);
+   final TextView st=Ui.mutedText(a,Store.s(a,"backend_status",paired(a)?"Token সেভ আছে — connection check হচ্ছে…":"Pair করা নেই — device token paste করে Save + Test চাপো"),13.5f);
+   card.addView(st);
+   card.addView(Ui.button(a,"💾 Save + Test connection",v->{
+    String tok=t.getText().toString().replaceAll("\\s+","");
+    String bu=u.getText().toString().trim();
+    Store.put(a,"backend_url",bu);Store.put(a,"device_token",tok);
+    if(bu.isEmpty())u.setText(url(a));
+    updateChip(a,chip);
+    if(tok.isEmpty()){setStatus(a,st,"আগে device token paste করো, তারপর Save + Test চাপো।");return;}
+    setStatus(a,st,"Save হয়েছে — connection test হচ্ছে…");
+    heartbeat(a,msg->a.runOnUiThread(()->{setStatus(a,st,msg);updateChip(a,chip);
+     if(msg.startsWith("✓ Connected"))JarvisService.startSync(a);}));}));
+   card.addView(Ui.ghostButton(a,"Pending command check করো",v->{
+    if(!paired(a)){setStatus(a,st,"Pair করা নেই — আগে token দিয়ে Save + Test করো।");return;}
+    setStatus(a,st,"Pending command check হচ্ছে…");
+    pollOnce(a,msg->a.runOnUiThread(()->setStatus(a,st,msg)));}));
+   card.addView(Ui.ghostButton(a,"Default Backend URL ফিরিয়ে আনো",v->{
+    u.setText(DEF);Store.put(a,"backend_url",DEF);setStatus(a,st,"Default URL বসানো হয়েছে — Save + Test চাপলে যাচাই হবে।");}));
+   card.addView(Ui.ghostButton(a,"Token মুছে ফেলো (unpair)",v->{
+    Store.put(a,"device_token","");t.setText("");updateChip(a,chip);
+    setStatus(a,st,"Token মুছে গেছে — জার্ভিস এখন unpaired। আবার pair করতে token paste করে Save + Test চাপো।");}));
    box.addView(card);
-  }catch(Throwable e){box.addView(Ui.mutedText(a,"Pairing error: "+e.getMessage(),14));}}
- private static void heartbeat(Activity a,Cb cb){
-  new Thread(()->{try{
+   if(paired(a))heartbeat(a,msg->a.runOnUiThread(()->{setStatus(a,st,msg);updateChip(a,chip);}));
+  }catch(Throwable e){LinearLayout err=Ui.card(a);err.addView(Ui.mutedText(a,"Pairing error: "+e.getMessage(),14));
+   err.addView(Ui.button(a,"↻ আবার চেষ্টা করো",v->screen(a,box)));box.addView(err);}}
+ public static void heartbeatSync(Context a)throws Exception{
    BatteryManager bm=(BatteryManager)a.getSystemService(Context.BATTERY_SERVICE);
    int batt=bm!=null?bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY):-1;
-   JSONObject b=new JSONObject();b.put("battery",batt);b.put("app_version","23.0");b.put("network","android");
-   req(a,"POST","/device/heartbeat",b.toString());cb.msg("Connected  Muse pairing kaj korche");
-  }catch(Throwable e){cb.msg("Connect holo na: "+e.getMessage());}}).start();}
+   String ver="";try{ver=a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionName;}catch(Throwable ignored){}
+   JSONObject b=new JSONObject();b.put("battery",batt);b.put("app_version",ver==null?"":ver);b.put("network","android");
+   req(a,"POST","/device/heartbeat",b.toString());}
+ private static void heartbeat(Activity a,Cb cb){
+  new Thread(()->{try{heartbeatSync(a);cb.msg("✓ Connected — Muse pairing কাজ করছে");
+  }catch(Throwable e){cb.msg("✗ Connect হলো না: "+e.getMessage()+" — URL/token ঠিক আছে কিনা দেখো");}}).start();}
  public static void poll(Activity a,Cb cb){
   if(polling||!paired(a))return;polling=true;
   new Thread(()->{while(polling){try{pollOnceSync(a,cb);Thread.sleep(30000);}catch(Throwable e){try{Thread.sleep(30000);}catch(Throwable ignored){}}}}).start();}
  public static void pollOnce(Activity a,Cb cb){new Thread(()->{try{pollOnceSync(a,cb);}catch(Throwable e){cb.msg("Check error: "+e.getMessage());}}).start();}
- private static void pollOnceSync(Activity a,Cb cb)throws Exception{
-  if(!paired(a)){cb.msg("Pair kora nai");return;}
+ public static void pollOnceSync(Context a,Cb cb)throws Exception{
+  if(!paired(a)){cb.msg("Pair করা নেই — আগে token দিয়ে Save + Test করো।");return;}
   String s=req(a,"GET","/device/commands/pending",null);
   JSONArray arr;try{arr=new JSONArray(s);}catch(Throwable e){JSONObject o=new JSONObject(s);arr=o.optJSONArray("commands");if(arr==null)arr=new JSONArray();}
-  if(arr.length()==0){cb.msg("Pending command nei");return;}
+  if(arr.length()==0){cb.msg("Pending command নেই — সব ঠিক আছে।");return;}
   for(int i=0;i<arr.length();i++){JSONObject cmd=arr.getJSONObject(i);String id=cmd.optString("id");String type=cmd.optString("type");
    JSONObject params=cmd.optJSONObject("params");if(params==null)params=new JSONObject();
    boolean ok=true;String result="";
@@ -65,15 +107,15 @@ public final class Backend{
    }catch(Throwable e){ok=false;result=e.getMessage();}
    JSONObject body=new JSONObject();body.put("status",ok?"done":"failed");body.put("result",result);
    try{req(a,"POST","/device/commands/"+id+"/result",body.toString());}catch(Throwable ignored){}
-   cb.msg("Muse command: "+type+(ok?" ":" "));}}
+   cb.msg("Muse command এসেছে: "+type+(ok?" — done ✓":" — failed ✗"));}}
  public static void escalate(Activity a,String text,Reflex.Cb cb){
-  if(!paired(a)){cb.reply("Boss, Muse pairing kora nai. Settings → Muse pairing-e token paste koro, tahole boro proshner answer ashbe.");return;}
+  if(!paired(a)){cb.reply("Boss, Muse pairing করা নেই। Settings → Muse পেয়ারিং-এ token paste করো, তাহলে বড় প্রশ্নের answer আসবে।");return;}
   new Thread(()->{try{
    JSONObject b=new JSONObject();b.put("text",text);b.put("context","jarvis-native");
    String s=req(a,"POST","/device/escalations",b.toString());JSONObject o=new JSONObject(s);String id=o.optString("id");
-   a.runOnUiThread(()->cb.reply("Achha boss, Muse-ke pathiyechi — answer ele bolchi…"));
+   a.runOnUiThread(()->cb.reply("আচ্ছা boss, Muse-কে পাঠিয়েছি — answer এলে বলছি…"));
    for(int i=0;i<36;i++){Thread.sleep(5000);String r=req(a,"GET","/device/escalations/"+id,null);JSONObject ro=new JSONObject(r);
     String ans=ro.optString("answer_text");if(ans!=null&&!ans.isEmpty()&&!"null".equals(ans)){String f=ans;a.runOnUiThread(()->cb.reply(f));return;}}
-   a.runOnUiThread(()->cb.reply("Muse ekhono answer dey nai boss, ektu pore abar bolo."));
-  }catch(Throwable e){a.runOnUiThread(()->cb.reply("Muse connect holo na: "+e.getMessage()));}}).start();}
+   a.runOnUiThread(()->cb.reply("Muse এখনো answer দেয়নি boss, একটু পরে আবার বলো।"));
+  }catch(Throwable e){a.runOnUiThread(()->cb.reply("Muse connect হলো না: "+e.getMessage()));}}).start();}
 }

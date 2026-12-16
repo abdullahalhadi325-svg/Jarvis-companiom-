@@ -33,12 +33,17 @@ public final class Schedule {
 
     private Schedule() {}
 
-    static final class Item {
-        long id;
-        long trigger;
-        String title;
-        Item(long id, long trigger, String title) {
-            this.id = id; this.trigger = trigger; this.title = title;
+    /** One reminder for card UI: cancel with {@link #cancel(Context, long)}. */
+    public static final class Item {
+        public final long id;
+        public final String title;
+        /** Trigger time, epoch millis. {@code at <= now} means already fired. */
+        public final long at;
+
+        public Item(long id, String title, long at) {
+            this.id = id;
+            this.title = title == null ? "" : title;
+            this.at = at;
         }
     }
 
@@ -61,35 +66,49 @@ public final class Schedule {
             clash = false;
             for (Item it : items) if (it.id == id) { clash = true; id++; break; }
         }
-        items.add(new Item(id, triggerMillis, clean));
+        items.add(new Item(id, clean, triggerMillis));
         save(a, items);
         arm(a, id, clean, triggerMillis, true);
         return id;
     }
 
-    /** All reminders, soonest first, past ones marked done and pruned after a day. */
-    public static String text(Context c) {
-        List<Item> items = load(c);
+    /**
+     * All reminders for card UI, soonest first. Same set {@link #text}
+     * shows: upcoming ones plus any that fired within the last 24h
+     * ({@code at <= now}); older ones are pruned from storage.
+     * Filter {@code at > System.currentTimeMillis()} for upcoming only.
+     * Never null; empty when nothing is set (or context is null).
+     */
+    public static List<Item> items(Context c) {
+        if (c == null) return new ArrayList<>();
+        List<Item> loaded = load(c);
         long now = System.currentTimeMillis();
         List<Item> keep = new ArrayList<>();
-        for (Item it : items) {
-            if (it.trigger > now - 24L * 60 * 60 * 1000) keep.add(it);
+        for (Item it : loaded) {
+            if (it.at > now - 24L * 60 * 60 * 1000) keep.add(it);
         }
-        if (keep.size() != items.size()) save(c, keep);
-        if (keep.isEmpty()) return "কোনো reminder set করা নেই।";
+        if (keep.size() != loaded.size()) save(c, keep);
         Collections.sort(keep, new Comparator<Item>() {
             @Override public int compare(Item x, Item y) {
-                return Long.compare(x.trigger, y.trigger);
+                return Long.compare(x.at, y.at);
             }
         });
+        return keep;
+    }
+
+    /** All reminders, soonest first, past ones marked done and pruned after a day. */
+    public static String text(Context c) {
+        List<Item> keep = items(c);
+        long now = System.currentTimeMillis();
+        if (keep.isEmpty()) return "কোনো reminder set করা নেই।";
         StringBuilder sb = new StringBuilder("⏰ Reminders:\n");
         SimpleDateFormat fmt = new SimpleDateFormat("EEE dd MMM, hh:mm a", Locale.US);
         for (Item it : keep) {
-            sb.append(it.trigger > now ? "• " : " ")
-                    .append(fmt.format(new Date(it.trigger)))
+            sb.append(it.at > now ? "• " : " ")
+                    .append(fmt.format(new Date(it.at)))
                     .append(" — ").append(it.title);
-            if (it.trigger > now) {
-                sb.append(" (আর ").append(gap(it.trigger - now)).append(")");
+            if (it.at > now) {
+                sb.append(" (আর ").append(gap(it.at - now)).append(")");
             }
             sb.append('\n');
         }
@@ -188,7 +207,7 @@ public final class Schedule {
             if (parts.length < 3) continue;
             try {
                 out.add(new Item(Long.parseLong(parts[0].trim()),
-                        Long.parseLong(parts[1].trim()), unescape(parts[2])));
+                        unescape(parts[2]), Long.parseLong(parts[1].trim())));
             } catch (NumberFormatException ignored) {}
         }
         return out;
@@ -198,7 +217,7 @@ public final class Schedule {
         StringBuilder sb = new StringBuilder();
         for (Item it : items) {
             if (sb.length() > 0) sb.append('\n');
-            sb.append(it.id).append('|').append(it.trigger).append('|')
+            sb.append(it.id).append('|').append(it.at).append('|')
                     .append(escape(it.title));
         }
         Store.put(c, KEY, sb.toString());

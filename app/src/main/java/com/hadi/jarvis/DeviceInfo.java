@@ -202,6 +202,159 @@ public final class DeviceInfo {
     }
 
     // =========================================================================
+    // Structured rows for card UI: each row is {label, value, detail},
+    // all three non-null (detail may be ""). Never throws; anything
+    // permission-gated or unreadable is reported in the row itself.
+    // The String methods above stay as they are for Reflex / voice replies.
+    // =========================================================================
+
+    private static String[] row(String label, String value, String detail) {
+        return new String[]{
+                label == null ? "" : label,
+                value == null ? "" : value,
+                detail == null ? "" : detail};
+    }
+
+    /** Device / battery / storage / RAM / CPU / uptime / network cards. */
+    public static List<String[]> rows(Context c) {
+        List<String[]> out = new ArrayList<>();
+
+        out.add(row("Device",
+                Build.MANUFACTURER + " " + Build.MODEL,
+                "Android " + Build.VERSION.RELEASE
+                        + " · API " + Build.VERSION.SDK_INT));
+
+        // Battery
+        String batValue = "জানা যায়নি";
+        String batDetail = "";
+        if (c != null) {
+            try {
+                Intent bat = c.registerReceiver(null,
+                        new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                if (bat != null) {
+                    int level = bat.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                    int scale = bat.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                    int status = bat.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                    int plugged = bat.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
+                    int temp = bat.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0);
+                    int voltage = bat.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
+                    int health = bat.getIntExtra(BatteryManager.EXTRA_HEALTH, 0);
+                    int pct = (level >= 0 && scale > 0)
+                            ? Math.round(level * 100f / scale) : -1;
+                    StringBuilder v = new StringBuilder(
+                            pct >= 0 ? pct + "%" : "জানা যায়নি");
+                    if (status == BatteryManager.BATTERY_STATUS_CHARGING) v.append(" · charging");
+                    else if (status == BatteryManager.BATTERY_STATUS_FULL) v.append(" · full");
+                    else if (status == BatteryManager.BATTERY_STATUS_DISCHARGING) v.append(" · discharging");
+                    batValue = v.toString();
+                    StringBuilder d = new StringBuilder();
+                    if (plugged == BatteryManager.BATTERY_PLUGGED_USB) d.append("USB");
+                    else if (plugged == BatteryManager.BATTERY_PLUGGED_AC) d.append("AC");
+                    else if (plugged == BatteryManager.BATTERY_PLUGGED_WIRELESS) d.append("wireless");
+                    if (temp > 0) {
+                        if (d.length() > 0) d.append(" · ");
+                        d.append(String.format(Locale.US, "%.1f°C", temp / 10f));
+                    }
+                    if (voltage > 0) {
+                        if (d.length() > 0) d.append(" · ");
+                        d.append(String.format(Locale.US, "%.2fV", voltage / 1000f));
+                    }
+                    if (d.length() > 0) d.append(" · ");
+                    d.append("health: ").append(healthName(health));
+                    try {
+                        BatteryManager bm = (BatteryManager)
+                                c.getSystemService(Context.BATTERY_SERVICE);
+                        if (bm != null && Build.VERSION.SDK_INT >= 21) {
+                            long ua = bm.getLongProperty(
+                                    BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+                            if (ua != Long.MIN_VALUE && ua != 0) {
+                                d.append(String.format(Locale.US,
+                                        " · %.0f mA", ua / 1000f));
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                    batDetail = d.toString();
+                }
+            } catch (Exception e) {
+                batValue = "পড়া যায়নি";
+            }
+        }
+        out.add(row("Battery", batValue, batDetail));
+
+        // Storage (internal, plus shared when it is a different volume)
+        out.add(storageRow("Storage", Environment.getDataDirectory()));
+        try {
+            File ext = Environment.getExternalStorageDirectory();
+            if (ext != null && !ext.getAbsolutePath()
+                    .equals(Environment.getDataDirectory().getAbsolutePath())) {
+                out.add(storageRow("Shared storage", ext));
+            }
+        } catch (Exception ignored) {}
+
+        // RAM
+        String ramValue = "জানা যায়নি";
+        String ramDetail = "";
+        if (c != null) {
+            try {
+                ActivityManager am = (ActivityManager)
+                        c.getSystemService(Context.ACTIVITY_SERVICE);
+                if (am != null) {
+                    ActivityManager.MemoryInfo mi =
+                            new ActivityManager.MemoryInfo();
+                    am.getMemoryInfo(mi);
+                    ramValue = human(mi.availMem) + " free / "
+                            + human(mi.totalMem) + " total";
+                    if (mi.totalMem > 0) {
+                        long used = mi.totalMem - mi.availMem;
+                        ramDetail = Math.round(used * 100f / mi.totalMem)
+                                + "% used";
+                    }
+                    if (mi.lowMemory) {
+                        ramDetail = ramDetail.isEmpty()
+                                ? "LOW MEMORY" : ramDetail + " · LOW MEMORY";
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        out.add(row("RAM", ramValue, ramDetail));
+
+        out.add(row("CPU",
+                Runtime.getRuntime().availableProcessors() + " cores",
+                "uptime: " + duration(SystemClock.elapsedRealtime())));
+
+        // Network
+        String netDetail = "";
+        if (c != null) {
+            try {
+                ConnectivityManager cm = (ConnectivityManager)
+                        c.getSystemService(Context.CONNECTIVITY_SERVICE);
+                if (cm != null) {
+                    netDetail = cm.isActiveNetworkMetered()
+                            ? "metered" : "unmetered";
+                }
+            } catch (Exception ignored) {}
+        }
+        out.add(row("Network", c == null ? "জানা যায়নি" : networkLine(c),
+                netDetail));
+        return out;
+    }
+
+    private static String[] storageRow(String label, File dir) {
+        try {
+            StatFs fs = new StatFs(dir.getAbsolutePath());
+            long total = fs.getTotalBytes();
+            long free = fs.getAvailableBytes();
+            long used = total - free;
+            int pct = total > 0 ? Math.round(used * 100f / total) : 0;
+            return row(label,
+                    human(free) + " free / " + human(total),
+                    pct + "% used · " + human(used) + " used");
+        } catch (Exception e) {
+            return row(label, "পড়া যায়নি", "");
+        }
+    }
+
+    // =========================================================================
     // usage — NetworkStats totals + per-app UsageStats / network
     // =========================================================================
     public static String usage(Context c) {
@@ -322,6 +475,138 @@ public final class DeviceInfo {
         return sb.toString().trim();
     }
 
+    /**
+     * Card rows mirroring {@link #usage(Context)}: data totals (24h + 30d,
+     * Wi-Fi / mobile), then top-10 apps by foreground time (24h), then
+     * top-10 apps by data (24h, Wi-Fi+mobile). The detail field says which
+     * group a row belongs to. Permission problems become a row, never a throw.
+     */
+    public static List<String[]> usageRows(Context c) {
+        List<String[]> out = new ArrayList<>();
+        if (c == null) {
+            out.add(row("Data usage", "জানা যায়নি", ""));
+            return out;
+        }
+        long now = System.currentTimeMillis();
+        long dayAgo = now - 24L * 60 * 60 * 1000;
+        long monthAgo = now - 30L * 24 * 60 * 60 * 1000;
+
+        NetworkStatsManager nsm = null;
+        if (Build.VERSION.SDK_INT >= 23) {
+            nsm = (NetworkStatsManager) c.getSystemService(
+                    Context.NETWORK_STATS_SERVICE);
+        }
+        if (nsm == null) {
+            out.add(row("Data usage", "পড়া যায় না",
+                    "এই Android version-এ data usage পড়া যায় না"));
+        } else {
+            try {
+                long[] wifiDay = deviceTotals(nsm,
+                        ConnectivityManager.TYPE_WIFI, dayAgo, now);
+                long[] mobDay = deviceTotals(nsm,
+                        ConnectivityManager.TYPE_MOBILE, dayAgo, now);
+                long[] wifiMon = deviceTotals(nsm,
+                        ConnectivityManager.TYPE_WIFI, monthAgo, now);
+                long[] mobMon = deviceTotals(nsm,
+                        ConnectivityManager.TYPE_MOBILE, monthAgo, now);
+                out.add(row("Wi-Fi · 24h",
+                        human(wifiDay[0] + wifiDay[1]),
+                        "↓" + human(wifiDay[0]) + " ↑" + human(wifiDay[1])));
+                out.add(row("Mobile · 24h",
+                        human(mobDay[0] + mobDay[1]),
+                        "↓" + human(mobDay[0]) + " ↑" + human(mobDay[1])));
+                out.add(row("Wi-Fi · 30d",
+                        human(wifiMon[0] + wifiMon[1]),
+                        "↓" + human(wifiMon[0]) + " ↑" + human(wifiMon[1])));
+                out.add(row("Mobile · 30d",
+                        human(mobMon[0] + mobMon[1]),
+                        "↓" + human(mobMon[0]) + " ↑" + human(mobMon[1])));
+            } catch (SecurityException e) {
+                out.add(row("Data usage", "permission লাগবে",
+                        "Usage access permission দাও (Permissions থেকে)"));
+            } catch (Exception e) {
+                out.add(row("Data usage", "পড়া যায়নি",
+                        e.getClass().getSimpleName()));
+            }
+        }
+
+        // Per-app foreground time, last 24h (top 10)
+        try {
+            UsageStatsManager usm = (UsageStatsManager) c.getSystemService(
+                    Context.USAGE_STATS_SERVICE);
+            Map<String, Long> fg = new HashMap<>();
+            if (usm != null) {
+                List<UsageStats> stats = usm.queryUsageStats(
+                        UsageStatsManager.INTERVAL_DAILY, dayAgo, now);
+                if (stats != null) {
+                    for (UsageStats u : stats) {
+                        if (u.getTotalTimeInForeground() <= 0) continue;
+                        Long prev = fg.get(u.getPackageName());
+                        fg.put(u.getPackageName(),
+                                (prev == null ? 0L : prev)
+                                        + u.getTotalTimeInForeground());
+                    }
+                }
+            }
+            if (fg.isEmpty()) {
+                out.add(row("App usage", "কোনো data নেই",
+                        "Usage access permission দেওয়া আছে তো?"));
+            } else {
+                List<Map.Entry<String, Long>> sorted =
+                        new ArrayList<>(fg.entrySet());
+                Collections.sort(sorted,
+                        new Comparator<Map.Entry<String, Long>>() {
+                            @Override public int compare(
+                                    Map.Entry<String, Long> a,
+                                    Map.Entry<String, Long> b) {
+                                return Long.compare(b.getValue(), a.getValue());
+                            }
+                        });
+                int shown = 0;
+                for (Map.Entry<String, Long> r : sorted) {
+                    if (shown++ >= 10) break;
+                    out.add(row(appLabel(c, r.getKey()),
+                            duration(r.getValue()),
+                            "Foreground · গত ২৪ ঘণ্টা · #" + shown));
+                }
+            }
+        } catch (Exception e) {
+            out.add(row("App usage", "পড়া যায়নি", ""));
+        }
+
+        // Per-app network, last 24h (wifi + mobile merged, top 10)
+        if (nsm != null) {
+            try {
+                Map<Integer, Long> perUid = new HashMap<>();
+                addPerUid(nsm, ConnectivityManager.TYPE_WIFI,
+                        dayAgo, now, perUid);
+                addPerUid(nsm, ConnectivityManager.TYPE_MOBILE,
+                        dayAgo, now, perUid);
+                List<Map.Entry<Integer, Long>> sorted =
+                        new ArrayList<>(perUid.entrySet());
+                Collections.sort(sorted,
+                        new Comparator<Map.Entry<Integer, Long>>() {
+                            @Override public int compare(
+                                    Map.Entry<Integer, Long> a,
+                                    Map.Entry<Integer, Long> b) {
+                                return Long.compare(b.getValue(), a.getValue());
+                            }
+                        });
+                int shown = 0;
+                for (Map.Entry<Integer, Long> r : sorted) {
+                    if (r.getValue() <= 0) continue;
+                    if (shown++ >= 10) break;
+                    out.add(row(uidLabel(c, r.getKey()),
+                            human(r.getValue()),
+                            "Data · গত ২৪ ঘণ্টা · #" + shown));
+                }
+            } catch (SecurityException ignored) {
+                // Already explained in the totals row above.
+            } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
     private static long[] deviceTotals(NetworkStatsManager nsm, int type,
                                        long start, long end) throws Exception {
         NetworkStats.Bucket bucket = nsm.querySummaryForDevice(type, null, start, end);
@@ -370,6 +655,75 @@ public final class DeviceInfo {
     // =========================================================================
     // contacts
     // =========================================================================
+
+    /** One phone contact for card UI. Both fields non-null. */
+    public static final class Contact {
+        public final String name;
+        public final String number;
+
+        public Contact(String name, String number) {
+            this.name = name == null ? "" : name;
+            this.number = number == null ? "" : number;
+        }
+    }
+
+    /**
+     * Contacts for card UI: deduped (same name + same digits), sorted by
+     * name (case-insensitive, then number), capped at 500. Permission-safe:
+     * without READ_CONTACTS — or on any read failure — returns an empty
+     * list instead of throwing, so the UI can show its own permission card.
+     */
+    public static List<Contact> contactsList(Context c) {
+        List<Contact> out = new ArrayList<>();
+        if (c == null) return out;
+        try {
+            if (c.checkSelfPermission(Manifest.permission.READ_CONTACTS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                return out;
+            }
+        } catch (Exception e) {
+            return out;
+        }
+        Set<String> seen = new HashSet<>();
+        Cursor cur = null;
+        try {
+            cur = c.getContentResolver().query(
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    new String[]{
+                            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                            ContactsContract.CommonDataKinds.Phone.NUMBER},
+                    null, null,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC");
+            if (cur != null) {
+                while (cur.moveToNext()) {
+                    String name = cur.getString(0);
+                    String number = cur.getString(1);
+                    if (name == null || name.trim().isEmpty()) name = "(নাম নেই)";
+                    if (number == null) number = "";
+                    String key = name.toLowerCase(Locale.US) + "|"
+                            + number.replaceAll("[^0-9+]", "");
+                    if (!seen.add(key)) continue;
+                    out.add(new Contact(name, number));
+                }
+            }
+        } catch (Exception e) {
+            return new ArrayList<>();
+        } finally {
+            if (cur != null) cur.close();
+        }
+        Collections.sort(out, new Comparator<Contact>() {
+            @Override public int compare(Contact a, Contact b) {
+                int byName = String.CASE_INSENSITIVE_ORDER
+                        .compare(a.name, b.name);
+                return byName != 0 ? byName : a.number.compareTo(b.number);
+            }
+        });
+        if (out.size() > 500) {
+            return new ArrayList<>(out.subList(0, 500));
+        }
+        return out;
+    }
+
     public static String contacts(Context c) {
         if (c.checkSelfPermission(Manifest.permission.READ_CONTACTS)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -537,6 +891,176 @@ public final class DeviceInfo {
             sb.append("মুছতে চাইলে নিজে check করে মুছো — আমি auto-delete করি না।");
         }
         return sb.toString().trim();
+    }
+
+    /**
+     * Card rows mirroring {@link #organizer(Context)}: one row per
+     * collection (Images / Videos / Audio / Downloads), then the 10
+     * largest files, then up to 15 likely-duplicate groups (same name +
+     * same size). The detail field says which group a row belongs to.
+     * Never throws; unreadable collections become a row saying so.
+     * Read-only — nothing is deleted here.
+     */
+    public static List<String[]> organizerRows(Context c) {
+        List<String[]> out = new ArrayList<>();
+        if (c == null) {
+            out.add(row("Organizer", "জানা যায়নি", ""));
+            return out;
+        }
+        List<FileRow> all = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+
+        out.add(collectMediaRow(c, MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                "Images", all, seen));
+        out.add(collectMediaRow(c, MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                "Videos", all, seen));
+        out.add(collectMediaRow(c, MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                "Audio", all, seen));
+        if (Build.VERSION.SDK_INT >= 29) {
+            out.add(collectMediaRow(c, MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    "Downloads", all, seen));
+        }
+
+        // Downloads folder on disk (works when storage access allows)
+        int dlFiles = 0;
+        long dlBytes = 0;
+        try {
+            File dl = Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_DOWNLOADS);
+            if (dl != null && dl.isDirectory()) {
+                File[] files = dl.listFiles();
+                if (files != null) {
+                    for (File f : files) {
+                        if (!f.isFile()) continue;
+                        dlFiles++;
+                        dlBytes += f.length();
+                        String key = f.getName().toLowerCase(Locale.US)
+                                + "|" + f.length();
+                        // Skip files MediaStore Downloads already listed.
+                        if (!seen.contains(key)) {
+                            seen.add(key);
+                            all.add(new FileRow(f.getName(), f.length(),
+                                    "Downloads"));
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        if (dlFiles > 0) {
+            out.add(row("Downloads folder",
+                    dlFiles + "টা file · " + human(dlBytes),
+                    "সরাসরি folder থেকে"));
+        } else {
+            out.add(row("Downloads folder", "সরাসরি পড়া যায়নি",
+                    "storage permission / scoped storage — "
+                            + "MediaStore হিসাবটাই ভরসা"));
+        }
+
+        if (all.isEmpty()) {
+            out.add(row("Files", "কোনো হিসাব পাওয়া যায়নি",
+                    "Storage permission দিলে আরও ভালো হিসাব পাবো"));
+            return out;
+        }
+
+        // Largest files (top 10)
+        List<FileRow> bySize = new ArrayList<>(all);
+        Collections.sort(bySize, new Comparator<FileRow>() {
+            @Override public int compare(FileRow a, FileRow b) {
+                return Long.compare(b.size, a.size);
+            }
+        });
+        int shown = 0;
+        for (FileRow r : bySize) {
+            if (shown++ >= 10) break;
+            out.add(row(r.name, human(r.size),
+                    "সবচেয়ে বড় · " + r.where + " · #" + shown));
+        }
+
+        // Duplicates: same name (case-insensitive) + same size
+        Map<String, List<FileRow>> groups = new HashMap<>();
+        for (FileRow r : all) {
+            if (r.size <= 0) continue;
+            String key = r.name.toLowerCase(Locale.US) + "|" + r.size;
+            List<FileRow> g = groups.get(key);
+            if (g == null) {
+                g = new ArrayList<>();
+                groups.put(key, g);
+            }
+            g.add(r);
+        }
+        List<List<FileRow>> dupes = new ArrayList<>();
+        long wasted = 0;
+        for (List<FileRow> g : groups.values()) {
+            if (g.size() > 1) {
+                dupes.add(g);
+                wasted += g.get(0).size * (g.size() - 1);
+            }
+        }
+        if (dupes.isEmpty()) {
+            out.add(row("Duplicate", "পাওয়া যায়নি",
+                    "একই নাম + একই size"));
+        } else {
+            Collections.sort(dupes, new Comparator<List<FileRow>>() {
+                @Override public int compare(List<FileRow> a, List<FileRow> b) {
+                    return Long.compare(b.get(0).size, a.get(0).size);
+                }
+            });
+            out.add(row("সম্ভাব্য duplicate",
+                    dupes.size() + "টা group",
+                    "বাড়তি প্রায় " + human(wasted) + " জায়গা খাচ্ছে · "
+                            + "মুছতে চাইলে নিজে check করে মুছো"));
+            int dShown = 0;
+            for (List<FileRow> g : dupes) {
+                if (dShown++ >= 15) break;
+                StringBuilder where = new StringBuilder();
+                for (int k = 0; k < g.size(); k++) {
+                    if (k > 0) where.append(", ");
+                    where.append(g.get(k).where);
+                }
+                out.add(row(g.get(0).name + " ×" + g.size(),
+                        "প্রতিটা " + human(g.get(0).size),
+                        "Duplicate · " + where));
+            }
+        }
+        return out;
+    }
+
+    /** Like collectMedia, but returns the collection as a card row. */
+    private static String[] collectMediaRow(Context c, android.net.Uri uri,
+                                            String label, List<FileRow> all,
+                                            Set<String> seen) {
+        int count = 0;
+        long bytes = 0;
+        Cursor cur = null;
+        try {
+            cur = c.getContentResolver().query(uri,
+                    new String[]{MediaStore.MediaColumns.DISPLAY_NAME,
+                            MediaStore.MediaColumns.SIZE},
+                    null, null, MediaStore.MediaColumns.SIZE + " DESC");
+            if (cur != null) {
+                while (cur.moveToNext()) {
+                    String name = cur.getString(0);
+                    long size = cur.getLong(1);
+                    if (name == null) name = "(নাম নেই)";
+                    count++;
+                    bytes += Math.max(0L, size);
+                    // Same cap / duplicate handling as collectMedia.
+                    if (all.size() < 4000) {
+                        if (label.startsWith("Downloads")) {
+                            seen.add(name.toLowerCase(Locale.US) + "|" + size);
+                        }
+                        all.add(new FileRow(name, size, label));
+                    }
+                }
+            }
+            return row(label, count + "টা · " + human(bytes), "MediaStore");
+        } catch (SecurityException e) {
+            return row(label, "permission নেই", "পড়া যায়নি");
+        } catch (Exception e) {
+            return row(label, "পড়া যায়নি", "");
+        } finally {
+            if (cur != null) cur.close();
+        }
     }
 
     private static void collectMedia(Context c, android.net.Uri uri, String label,
