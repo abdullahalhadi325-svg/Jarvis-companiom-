@@ -107,7 +107,7 @@ export async function getPermissionStates(): Promise<PermissionStates> {
 
 export async function requestPermission(name: string): Promise<void> {
   if (!isNative) return;
-  await JarvisNative.requestPermission({ name });
+  try { await JarvisNative.requestPermission({ name }); } catch { /* user can retry */ }
 }
 
 export async function getDeviceStatus(): Promise<DeviceStatus | null> {
