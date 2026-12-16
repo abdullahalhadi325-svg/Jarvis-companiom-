@@ -104,7 +104,7 @@ public final class Schedule {
     // =====================================================================
 
     /** Schedule a reminder. Returns the id, or -1 if the time is past. */
-    public static long add(Activity a, String title, long triggerMillis) {
+    public static long add(Context a, String title, long triggerMillis) {
         if (a == null) return -1L;
         String clean = title == null || title.trim().isEmpty()
                 ? "Reminder" : title.trim();

@@ -856,9 +856,9 @@ public final class Ui {
         card.addView(v);
         if (detail != null && !detail.isEmpty()) {
             TextView d = mutedText(c, detail, 13.5f);
-            LinearLayout.LayoutParams dlp = matchWrap();
-            dlp.setMargins(0, dp(c, 4), 0, 0);
-            d.setLayoutParams(dlp);
+            LinearLayout.LayoutParams dlp2 = matchWrap();
+            dlp2.setMargins(0, dp(c, 4), 0, 0);
+            d.setLayoutParams(dlp2);
             card.addView(d);
         }
         return card;
