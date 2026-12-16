@@ -12,7 +12,8 @@
 // Base URL: https://<project-ref>.supabase.co/functions/v1/jarvis-api
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
+  (() => { try { return JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default ?? ""; } catch { return ""; } })();
 
 const ALLOWLIST = new Set([
   "get_storage", "get_battery", "open_app", "open_camera", "torch",
