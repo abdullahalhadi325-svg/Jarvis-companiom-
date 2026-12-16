@@ -1,72 +1,31 @@
 name: Android APK
-
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-
+ push:
+  branches: [main]
+ workflow_dispatch:
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies (exact, from lockfile)
-        run: npm ci
-
-      - name: Unit tests
-        run: npm test
-
-      - name: Build web app
-        run: npm run build
-
-      - name: Generate Android project if missing
-        run: |
-          if [ ! -d android ]; then
-            npx cap add android
-          fi
-
-      - name: Sync Capacitor
-        run: npx cap sync android
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Restore Gradle wrapper jar (binary, not in repo)
-        working-directory: android
-        run: |
-          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
-            curl -sL -o gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.2.1/gradle/wrapper/gradle-wrapper.jar
-          fi
-
-      - name: Build release APK
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease
-
-      - name: Collect APK (find it wherever Gradle put it)
-        run: |
-          echo "All APKs Gradle produced:"
-          find android/app/build/outputs -name "*.apk" -print
-          APK=$(find android/app/build/outputs -name "*.apk" -type f -printf "%s %p\n" | sort -nr | head -1 | cut -d' ' -f2-)
-          if [ -z "$APK" ]; then
-            echo "ERROR: no APK found under android/app/build/outputs"
-            exit 1
-          fi
-          cp "$APK" jarvis-debug.apk
-          ls -lh jarvis-debug.apk
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: jarvis-debug-apk
-          path: jarvis-debug.apk
-          if-no-files-found: error
+ build:
+  runs-on: ubuntu-latest
+  steps:
+   - uses: actions/checkout@v4
+   - uses: actions/setup-java@v4
+     with:
+      distribution: temurin
+      java-version: '17'
+   - uses: gradle/actions/setup-gradle@v3
+     with:
+      gradle-version: '8.2.1'
+   - name: Build release APK
+     run: gradle assembleRelease --stacktrace
+   - name: Collect APK
+     run: |
+      find app/build/outputs -name "*.apk" -print
+      APK=$(find app/build/outputs -name "*.apk" -printf "%s %p\n" | sort -nr | head -1 | cut -d" " -f2-)
+      if [ -z "$APK" ]; then echo "ERROR: no APK found"; exit 1; fi
+      cp "$APK" jarvis-final.apk
+      ls -lh jarvis-final.apk
+   - uses: actions/upload-artifact@v4
+     with:
+      name: jarvis-final-apk
+      path: jarvis-final.apk
+      if-no-files-found: error
