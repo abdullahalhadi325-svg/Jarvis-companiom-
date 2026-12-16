@@ -58,19 +58,22 @@ try {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
 
-// Actions uploads a fixed path; make sure the APK lands there whatever
-// name/ABI folder Gradle chose.
-tasks.register('copyApkForUpload', Copy) {
-    from(layout.buildDirectory.dir('outputs/apk')) {
-        include '**/*.apk'
-        exclude '**/app-debug.apk'
-    }
-    into(layout.buildDirectory.dir('outputs/apk/debug'))
-    rename { 'app-debug.apk' }
-    duplicatesStrategy = DuplicatesStrategy.INCLUDE
-}
+// Actions uploads a fixed path; copy the built APK there in doLast so
+// Gradle sees no overlapping task outputs.
 afterEvaluate {
-    tasks.named('assembleDebug') {
-        finalizedBy(tasks.named('copyApkForUpload'))
+    tasks.named('assembleDebug').configure {
+        doLast {
+            def debugDir = layout.buildDirectory.dir('outputs/apk/debug').get().asFile
+            def target = new File(debugDir, 'app-debug.apk')
+            if (!target.exists()) {
+                def apks = fileTree(layout.buildDirectory.dir('outputs/apk')) {
+                    include '**/*.apk'
+                }.files.findAll { it.name != 'app-debug.apk' }
+                if (!apks.isEmpty()) {
+                    debugDir.mkdirs()
+                    target.bytes = apks.first().bytes
+                }
+            }
+        }
     }
 }
