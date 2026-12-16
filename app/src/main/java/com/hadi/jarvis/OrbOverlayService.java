@@ -43,8 +43,8 @@ import android.widget.TextView;
 import java.util.ArrayList;
 
 /**
- * Floating orb overlay (v29): a transparent WindowManager window that
- * slides in from the top (camera/notch side), shows the glossy orange
+ * Floating orb overlay (v30): a transparent WindowManager window that
+ * slides in from the top (camera/notch side), shows the shader-style
  * orb beating with the voice level, and a deck below it with what was
  * heard (STT partial + final, bn-BD) and Jarvis's Bangla reply.
  *
@@ -913,14 +913,12 @@ public final class OrbOverlayService extends Service {
     // ---- Orb canvas --------------------------------------------------------------------------------
 
     /**
-     * Glossy orange sphere + particle ring, drawn on Canvas in the same
-     * recipe as Ui.OrbView (single accent #FF5A1F) plus a voice-level
-     * beat: setLevel(0..1) from SpeechRecognizer RMS swells the sphere,
-     * pushes the particle ring out and brightens the glow. Thinking
-     * spins the ring faster; speaking beats gently on its own.
+     * The approved shader-style orb (Ui.drawOrb) on a fully transparent
+     * overlay: pale shell ring + golden flame ring, dark centre, dense
+     * dust. setLevel(0..1) from SpeechRecognizer RMS makes it beat with
+     * the voice; speaking beats gently on its own.
      */
     static final class OrbCanvasView extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private ValueAnimator ticker;
         private float level = 0f;        // smoothed, drawn
         private float targetLevel = 0f;  // from RMS
@@ -985,114 +983,12 @@ public final class OrbOverlayService extends Service {
             int w = getWidth();
             int h = getHeight();
             if (w <= 0 || h <= 0) return;
-            float cx = w / 2f;
-            float cy = h / 2f;
-            float maxR = Math.min(w, h) / 2f;
-            long now = System.currentTimeMillis();
-            float pulse = (float) Math.sin(now / 420.0); // slow breathing
-            float r = maxR * 0.64f
-                    * (1f + 0.030f * pulse + 0.10f * level);
-            if (r <= 1f) return;
-            int accent = Ui.ACCENT;
-
-            // Outer glow, brighter and wider with the voice.
-            float glowR = Math.max(1f, r * (1.42f + 0.30f * level
-                    + 0.05f * pulse));
-            paint.setStyle(Paint.Style.FILL);
-            paint.setShader(new RadialGradient(cx, cy, glowR,
-                    new int[]{
-                            withAlpha(accent, 80 + Math.round(90f * level)
-                                    + Math.round(18f * pulse)),
-                            withAlpha(accent, 26),
-                            withAlpha(accent, 0)},
-                    new float[]{0f, 0.55f, 1f},
-                    Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx, cy, glowR, paint);
-            paint.setShader(null);
-
-            // Particle ring: pushed out, bigger and brighter as level rises.
-            double spinDiv = orbState == STATE_THINKING ? 650.0 : 2600.0;
-            double rotation = now / spinDiv;
-            int count = 34;
-            float ringR = r * (1.16f + 0.24f * level);
-            for (int i = 0; i < count; i++) {
-                double angle = Math.PI * 2d * i / count + rotation;
-                float wobble = 1f + 0.045f
-                        * (float) Math.sin(i * 2.7d + now / 480.0);
-                float px = cx + (float) Math.cos(angle) * ringR * wobble;
-                float py = cy + (float) Math.sin(angle) * ringR * wobble;
-                float pr = Math.max(0.8f, r * 0.021f
-                        * (0.6f + 0.7f * (float) Math.abs(Math.sin(i * 1.93d)))
-                        * (1f + 0.9f * level));
-                int alpha = 65 + Math.round(110f
-                        * (float) Math.abs(Math.sin(i * 1.31d + now / 700.0)))
-                        + Math.round(70f * level);
-                paint.setColor(withAlpha(i % 5 == 0 ? Color.WHITE : accent,
-                        Math.min(255, alpha)));
-                canvas.drawCircle(px, py, pr, paint);
-            }
-
-            // Voice ring hugging the sphere while listening/speaking.
-            if (level > 0.02f) {
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(Math.max(1f, r * 0.014f));
-                paint.setColor(withAlpha(Color.WHITE,
-                        Math.round(120f * level)));
-                canvas.drawCircle(cx, cy, r * (1.07f + 0.10f * level), paint);
-                paint.setStyle(Paint.Style.FILL);
-            }
-
-            // Sphere body: bright core top-left, deep burnt edge.
-            float coreX = cx - r * 0.38f;
-            float coreY = cy - r * 0.42f;
-            paint.setShader(new RadialGradient(coreX, coreY,
-                    Math.max(1f, r * 1.55f),
-                    new int[]{
-                            0xFFFFE3D3,
-                            blend(accent, Color.WHITE, 0.35f),
-                            accent,
-                            blend(accent, Color.BLACK, 0.55f),
-                            0xFF2A0E04},
-                    new float[]{0f, 0.28f, 0.55f, 0.85f, 1f},
-                    Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx, cy, r, paint);
-            paint.setShader(null);
-
-            // Rim light.
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Math.max(1f, r * 0.012f));
-            paint.setColor(withAlpha(Color.WHITE, 46));
-            canvas.drawCircle(cx, cy,
-                    Math.max(1f, r - paint.getStrokeWidth()), paint);
-            paint.setStyle(Paint.Style.FILL);
-
-            // Glossy highlight, top-left.
-            float hx = cx - r * 0.36f;
-            float hy = cy - r * 0.44f;
-            float hr = Math.max(1f, r * 0.42f);
-            paint.setShader(new RadialGradient(hx, hy, hr,
-                    new int[]{withAlpha(Color.WHITE, 190),
-                            withAlpha(Color.WHITE, 60),
-                            withAlpha(Color.WHITE, 0)},
-                    new float[]{0f, 0.45f, 1f},
-                    Shader.TileMode.CLAMP));
-            canvas.save();
-            canvas.scale(1f, 0.72f, hx, hy);
-            canvas.drawCircle(hx, hy, hr, paint);
-            canvas.restore();
-            paint.setShader(null);
-
-            // Bounce light, bottom edge.
-            float bx = cx + r * 0.30f;
-            float by = cy + r * 0.62f;
-            float br = Math.max(1f, r * 0.5f);
-            paint.setShader(new RadialGradient(bx, by, br,
-                    new int[]{withAlpha(blend(accent, Color.WHITE, 0.25f), 70),
-                            withAlpha(accent, 0)},
-                    new float[]{0f, 1f},
-                    Shader.TileMode.CLAMP));
-            canvas.drawCircle(bx, by, br, paint);
-            paint.setShader(null);
+            // Transparent background: only the orb itself is drawn.
+            float time = System.currentTimeMillis() / 1000f;
+            if (orbState == STATE_THINKING) time *= 1.8f;
+            Ui.drawOrb(canvas, w / 2f, h / 2f, Math.min(w, h) / 2f,
+                    time, level);
         }
     }
+
 }

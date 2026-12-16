@@ -59,8 +59,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Jarvis v29 design — native Java, framework only (no WebView/Capacitor/AndroidX).
- * Warm brown-black gradient, glossy cards, pill buttons, floating pill nav
+ * Jarvis v30 design — native Java, framework only (no WebView/Capacitor/AndroidX).
+ * Near-black flat background, flat cards, pill buttons, floating pill nav
  * with a raised centre mic button (tap = voice command).
  * English UI, Bangla voice/text replies. All heavy lifting lives in helper classes:
  * Reflex, Prayer, DeviceInfo, Perms, Models, Backend, Store, FocusStore,
@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
     private EditText commandInput;
     private TextView replyView;
     private TextView micStatus;
-    private View micButton;      // glossy orb + mic icon, tap to speak
+    private View micButton;      // orb, tap to speak
     private View micOrb;
     private final java.util.List<ObjectAnimator> orbAnimators = new ArrayList<>();
     private String lastReply = "আসসালামু আলাইকুম, হাদি। আমি জার্ভিস — বলুন, আজ কী করব?";
@@ -218,7 +218,7 @@ public class MainActivity extends Activity {
     private View buildScaffold() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        // v29 warm gradient: #120603 -> #1E0A04 -> #0A0302 (dark).
+        // v30 flat near-black background #0B0B0D (dark).
         root.setBackground(Ui.background(this));
         root.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 8));
 
@@ -275,7 +275,7 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         root.addView(scroll);
 
-        // Bottom navigation — floating glossy pill bar, 2 tabs + raised
+        // Bottom navigation — floating pill bar, 2 tabs + raised
         // centre accent mic button + 2 tabs. Tap the mic = voice command.
         FrameLayout navWrap = new FrameLayout(this);
         LinearLayout.LayoutParams navWrapLp = new LinearLayout.LayoutParams(
@@ -455,7 +455,7 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ home
     private void screenHome() {
-        // Greeting, then the glossy orb — tap it and speak.
+        // Greeting, then the orb — tap it and speak.
         content.addView(Ui.spacer(this, 14));
         TextView hello = Ui.text(this, greeting() + ", Hadi", 26f, true);
         hello.setGravity(Gravity.CENTER);
@@ -475,32 +475,12 @@ public class MainActivity extends Activity {
         orbWrap.setContentDescription("Speak a command");
         orbWrap.setClickable(true);
         orbWrap.setFocusable(true);
-        // Two soft pulse rings behind the orb.
-        for (int i = 0; i < 2; i++) {
-            View ring = new View(this);
-            GradientDrawable rd = new GradientDrawable();
-            rd.setShape(GradientDrawable.OVAL);
-            rd.setColor(Color.TRANSPARENT);
-            rd.setStroke(Math.max(1, Ui.dp(this, 2)),
-                    Ui.withAlpha(Ui.colors(this).accent, 110));
-            ring.setBackground(rd);
-            int ringSize = Ui.dp(this, 150);
-            FrameLayout.LayoutParams rlp = new FrameLayout.LayoutParams(
-                    ringSize, ringSize, Gravity.CENTER);
-            ring.setLayoutParams(rlp);
-            orbWrap.addView(ring);
-            startRingPulse(ring, i * 900L);
-        }
+        // The orb stands alone on the near-black background.
         micOrb = orbView(172);
         FrameLayout.LayoutParams orbLp = new FrameLayout.LayoutParams(
                 Ui.dp(this, 172), Ui.dp(this, 172), Gravity.CENTER);
         micOrb.setLayoutParams(orbLp);
         orbWrap.addView(micOrb);
-        View micIcon = iconView("mic", Color.WHITE, 46);
-        FrameLayout.LayoutParams micLp = new FrameLayout.LayoutParams(
-                Ui.dp(this, 46), Ui.dp(this, 46), Gravity.CENTER);
-        micIcon.setLayoutParams(micLp);
-        orbWrap.addView(micIcon);
         micButton = orbWrap;
         orbWrap.setOnClickListener(v -> startListening());
         pressScale(orbWrap);
@@ -679,7 +659,7 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    /** Icon centred in a glossy warm circle (menu / list leading). */
+    /** Icon centred in a flat neutral circle (menu / list leading). */
     private FrameLayout iconBadge(String icon, int sizeDp) {
         FrameLayout badge = new FrameLayout(this);
         badge.setBackground(Ui.circleGloss(this));
@@ -2269,7 +2249,7 @@ public class MainActivity extends Activity {
         return v;
     }
 
-    /** Glossy orb (Ui.orb / Ui.OrbView when present, drawn fallback else). */
+    /** Orb (Ui.OrbView, drawn fallback else). */
     private View orbView(int sizeDp) {
         View v = null;
         try {
@@ -2624,46 +2604,18 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Glossy accent orb: radial light, specular highlight, soft rim. */
+    /** Fallback orb: same approved renderer as Ui.OrbView / overlay. */
     private class GlossyOrbView extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-
         GlossyOrbView(Context c) { super(c); }
 
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             float w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
-            float cx = w / 2f, cy = h / 2f;
-            float r = Math.min(w, h) / 2f - 1f;
-            // Body: light from upper-left, deep indigo at the edge.
-            paint.setStyle(Paint.Style.FILL);
-            paint.setShader(new RadialGradient(
-                    cx - r * 0.38f, cy - r * 0.42f, r * 1.55f,
-                    new int[]{0xFFFFE3D3, 0xFFFF9A66, 0xFFFF5A1F, 0xFFB53A0E},
-                    new float[]{0f, 0.34f, 0.72f, 1f},
-                    Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx, cy, r, paint);
-            paint.setShader(null);
-            // Specular highlight.
-            canvas.save();
-            canvas.rotate(-24, cx - r * 0.36f, cy - r * 0.48f);
-            paint.setShader(new RadialGradient(
-                    cx - r * 0.36f, cy - r * 0.48f, r * 0.52f,
-                    new int[]{0xB8FFFFFF, 0x00FFFFFF},
-                    new float[]{0f, 1f}, Shader.TileMode.CLAMP));
-            canvas.drawOval(new RectF(cx - r * 0.78f, cy - r * 0.72f,
-                    cx + r * 0.06f, cy - r * 0.24f), paint);
-            canvas.restore();
-            paint.setShader(null);
-            // Bottom bounce light + rim.
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Math.max(1f, r * 0.035f));
-            paint.setColor(0x66FFC4A3);
-            canvas.drawArc(new RectF(cx - r * 0.92f, cy - r * 0.92f,
-                    cx + r * 0.92f, cy + r * 0.92f), 25, 130, false, paint);
-            paint.setColor(0x40FFFFFF);
-            canvas.drawCircle(cx, cy, r - paint.getStrokeWidth() / 2f, paint);
+            Ui.drawOrb(canvas, w / 2f, h / 2f, Math.min(w, h) / 2f,
+                    System.currentTimeMillis() / 1000f, 0f);
+            postInvalidateDelayed(33L);
         }
     }
+
 }

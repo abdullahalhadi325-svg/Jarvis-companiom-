@@ -35,23 +35,24 @@ import android.widget.TextView;
 import java.util.Locale;
 
 /**
- * Jarvis design system v29. Pure framework Android, no AndroidX, no WebView,
+ * Jarvis design system v30. Pure framework Android, no AndroidX, no WebView,
  * API 29 safe. English UI.
  *
- * Warm dark brown-black, from Hadi's references: background gradient
- * #120603 (top) -> #1E0A04 (mid) -> #0A0302 (bottom); glossy cards with a
- * subtle vertical gradient #2A1208 -> #170905, a hairline warm stroke
- * #3D1E10 and a soft top highlight; exactly ONE accent - warm orange
- * #FF5A1F - for the primary pill action, the orb, the raised centre mic
- * button, icons, selection, on-state chips and focus. Buttons are pills
- * (999 radius): primary orange gradient, ghost warm outline. The bottom
- * nav is a floating pill bar with a raised circular accent mic in the
- * centre. The light theme is the same system in warm cream, same accent.
+ * Clean near-black from Hadi's references: flat background #0B0B0D, flat
+ * cards #17171A with a neutral hairline stroke #26262B, neutral text.
+ * Exactly ONE accent - orange #FF5A1F - and it appears only on primary
+ * buttons, the raised centre mic, selection and small highlights; it is
+ * never a background or card tint. Buttons are pills (999 radius):
+ * primary flat orange, ghost neutral outline. The bottom nav is a
+ * floating pill bar with a raised circular accent mic in the centre.
+ * The light theme is the same neutral system, same accent.
  *
- * Icons are real vectors drawn with Canvas/Path ({@link IconView}); there are
- * no emoji or text glyphs anywhere in this kit. The hero visual is
- * {@link OrbView}, a glossy accent sphere with a particle ring and a soft
- * pulse. Motion helpers: {@link #fadeSlideIn(View)} and
+ * Icons are real vectors drawn with Canvas/Path ({@link IconView}); there
+ * are no emoji or text glyphs anywhere in this kit. The hero visual is
+ * {@link OrbView} / {@link #drawOrb}: the approved shader-style orb - a
+ * pale pink-white morphing shell ring around a golden flame ring with a
+ * dark centre and dense dust, on a transparent background (no solid
+ * ball). Motion helpers: {@link #fadeSlideIn(View)} and
  * {@link #pressScale(View)}.
  *
  * Theme is real: Store "theme" = "dark" | "light" | "system" (default).
@@ -65,7 +66,7 @@ public final class Ui {
     private Ui() {}
 
     // ---- Brand constants ----------------------------------------------------
-    // The single accent: warm orange. ACCENT_2/3 kept for API compatibility
+    // The single accent: orange. ACCENT_2/3 kept for API compatibility
     // and deliberately identical - there is no second brand colour.
     public static final int ACCENT = 0xFFFF5A1F;
     public static final int ACCENT_2 = 0xFFFF5A1F;
@@ -80,7 +81,7 @@ public final class Ui {
     public static final class Colors {
         public final boolean dark;
         public final int bgTop, bgMid, bgBottom, surface, surfaceStrong, stroke;
-        /** Glossy card gradient stops + top-highlight colour. */
+        /** Card fill stops (flat: both stops equal) + top-edge colour. */
         public final int surfaceTop, surfaceBottom, highlight;
         /** Primary pill gradient stops (accent sits between them). */
         public final int accentTop, accentBottom;
@@ -88,30 +89,31 @@ public final class Ui {
         public final int success, warning, danger, inputFill, navFill;
         /** Primary button: solid accent, white label, calm in both themes. */
         public final int primaryFill, primaryText;
-        /** Very quiet warm tint (icon tiles, avatar circles); accent sits on it. */
+        /** Very quiet neutral tint (icon tiles, avatar circles). */
         public final int accentSoft;
 
         Colors(Context c) {
             dark = isDark(c);
             if (dark) {
-                // v29 reference palette, exact.
-                bgTop = 0xFF120603; bgMid = 0xFF1E0A04; bgBottom = 0xFF0A0302;
-                surfaceTop = 0xFF2A1208; surfaceBottom = 0xFF170905;
-                surface = 0xFF211006; surfaceStrong = 0xFF341709;
-                stroke = 0xFF3D1E10; highlight = 0xFFFFD9C4;
-                text = 0xFFFFF7EF; muted = 0xFFC9A68F; faint = 0xFF93735E;
-                inputFill = 0xFF180A04; navFill = 0xFF1C0C05;
-                accentSoft = 0xFF3D1B0A;
+                // v30: near-black, flat, neutral. Orange is only the
+                // accent (buttons / highlights), never the background.
+                bgTop = 0xFF0B0B0D; bgMid = 0xFF0B0B0D; bgBottom = 0xFF0B0B0D;
+                surfaceTop = 0xFF17171A; surfaceBottom = 0xFF17171A;
+                surface = 0xFF17171A; surfaceStrong = 0xFF1F1F23;
+                stroke = 0xFF26262B; highlight = 0xFFFFFFFF;
+                text = 0xFFFAFAFA; muted = 0xFFA3A3AB; faint = 0xFF6E6E76;
+                inputFill = 0xFF131316; navFill = 0xFF141417;
+                accentSoft = 0xFF232328;
             } else {
-                bgTop = 0xFFFFF8F2; bgMid = 0xFFFFEFE3; bgBottom = 0xFFFFF3E8;
-                surfaceTop = 0xFFFFFFFF; surfaceBottom = 0xFFFFF1E6;
-                surface = 0xFFFFFFFF; surfaceStrong = 0xFFFFE9DA;
-                stroke = 0xFFF0D9C8; highlight = 0xFFFFFFFF;
-                text = 0xFF2A1408; muted = 0xFF7A5A48; faint = 0xFFA98A76;
-                inputFill = 0xFFFFF1E6; navFill = 0xFFFFFFFF;
-                accentSoft = 0xFFFFE7D9;
+                bgTop = 0xFFF7F7F8; bgMid = 0xFFF7F7F8; bgBottom = 0xFFF7F7F8;
+                surfaceTop = 0xFFFFFFFF; surfaceBottom = 0xFFFFFFFF;
+                surface = 0xFFFFFFFF; surfaceStrong = 0xFFF0F0F2;
+                stroke = 0xFFE6E6E9; highlight = 0xFFFFFFFF;
+                text = 0xFF141417; muted = 0xFF5C5C63; faint = 0xFF8A8A92;
+                inputFill = 0xFFF0F0F2; navFill = 0xFFFFFFFF;
+                accentSoft = 0xFFECECEF;
             }
-            accentTop = 0xFFFF7A2E; accentBottom = 0xFFF94E12;
+            accentTop = ACCENT; accentBottom = ACCENT;
             accent = ACCENT; accent2 = ACCENT; onAccent = ON_ACCENT;
             primaryFill = ACCENT; primaryText = ON_ACCENT;
             success = SUCCESS; warning = WARNING; danger = DANGER;
@@ -172,8 +174,7 @@ public final class Ui {
 
     // ---- Backgrounds -------------------------------------------------------
     /**
-     * Full-screen warm background gradient, top -> mid -> bottom
-     * (#120603 -> #1E0A04 -> #0A0302 in dark). Three-stop constructor is
+     * Full-screen flat near-black background #0B0B0D in dark. Three-stop constructor is
      * API 16+, so this is safe on minSdk 26 / target 29.
      */
     public static GradientDrawable background(Context c) {
@@ -186,8 +187,7 @@ public final class Ui {
     }
 
     /**
-     * Glossy card surface: subtle vertical gradient #2A1208 -> #170905,
-     * hairline warm stroke #3D1E10, soft highlight along the top edge.
+     * Flat card surface #17171A, neutral hairline stroke #26262B.
      */
     public static Drawable glass(Context c, int radiusDp) {
         Colors col = colors(c);
@@ -195,12 +195,12 @@ public final class Ui {
                 col.stroke, col.highlight, radiusDp);
     }
 
-    /** Alias reading as the v29 glossy surface. */
+    /** Alias for the flat card surface. */
     public static Drawable glossy(Context c, int radiusDp) {
         return glass(c, radiusDp);
     }
 
-    /** Glossy warm circle (avatar / icon-badge backing). */
+    /** Flat neutral circle (avatar / icon-badge backing). */
     public static Drawable circleGloss(Context c) {
         Colors col = colors(c);
         return new GlossyDrawable(c, col.accentSoft, col.surfaceBottom,
@@ -211,7 +211,7 @@ public final class Ui {
         return shape(c, fill, 999, 0);
     }
 
-    /** Primary pill fill: orange gradient through the #FF5A1F accent. */
+    /** Primary pill fill: flat orange #FF5A1F accent. */
     public static Drawable accentPill(Context c) {
         Colors col = colors(c);
         return gradientShape(c,
@@ -223,7 +223,7 @@ public final class Ui {
         return shape(c, fill, radiusDp, 0);
     }
 
-    /** Ghost surface: glossy warm fill inside a warm hairline outline. */
+    /** Ghost surface: flat neutral fill inside a neutral hairline outline. */
     public static Drawable outline(Context c, int radiusDp) {
         return glass(c, radiusDp);
     }
@@ -240,10 +240,9 @@ public final class Ui {
     }
 
     /**
-     * Glossy surface drawable: vertical gradient fill, hairline stroke and
-     * a fading highlight line just inside the top edge (the reference
-     * cards' sheen). Pure Canvas; provides a rounded outline so elevation
-     * shadows follow the corners.
+     * Flat surface drawable: solid fill, hairline stroke and a barely
+     * visible top edge line. Pure Canvas; provides a rounded outline so
+     * elevation shadows follow the corners.
      */
     private static final class GlossyDrawable extends Drawable {
         private final int top, bottom, strokeColor, highlightColor;
@@ -272,7 +271,7 @@ public final class Ui {
             rect.set(b.left + inset, b.top + inset,
                     b.right - inset, b.bottom - inset);
 
-            // Vertical glossy gradient.
+            // Flat fill (both stops equal).
             paint.setStyle(Paint.Style.FILL);
             paint.setAlpha(alpha);
             paint.setShader(new LinearGradient(0f, b.top, 0f, b.bottom,
@@ -280,7 +279,7 @@ public final class Ui {
             canvas.drawRoundRect(rect, r, r, paint);
             paint.setShader(null);
 
-            // Hairline warm stroke.
+            // Hairline neutral stroke.
             if (strokeColor != 0) {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(strokePx);
@@ -299,7 +298,7 @@ public final class Ui {
                 paint.setStrokeWidth(Math.max(1f, strokePx));
                 paint.setShader(new LinearGradient(x0, y, x1, y,
                         new int[]{withAlpha(highlightColor, 0),
-                                withAlpha(highlightColor, 110),
+                                withAlpha(highlightColor, 26),
                                 withAlpha(highlightColor, 0)},
                         new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
                 paint.setAlpha(alpha);
@@ -399,7 +398,7 @@ public final class Ui {
     }
 
     // ---- Building blocks ---------------------------------------------------
-    /** Glossy card: 24dp corners, gradient + hairline stroke + top highlight. */
+    /** Flat card: 24dp corners, solid fill + neutral hairline stroke. */
     public static LinearLayout card(Context c) {
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -455,13 +454,13 @@ public final class Ui {
     }
 
     /**
-     * Avatar circle with an initial: quiet warm tint, accent initial.
+     * Avatar circle with an initial: quiet neutral tint, accent initial.
      * Pass a full name and the first letter is used.
      */
     public static TextView avatar(Context c, String nameOrGlyph) {
         Colors col = colors(c);
         TextView t = text(c, initialOf(nameOrGlyph), 15f, true);
-        t.setTextColor(col.accent);
+        t.setTextColor(col.text);
         t.setGravity(Gravity.CENTER);
         t.setSingleLine(true);
         GradientDrawable g = new GradientDrawable(
@@ -524,7 +523,7 @@ public final class Ui {
     }
 
     /**
-     * Primary button: pill (999 radius), orange gradient through #FF5A1F,
+     * Primary button: pill (999 radius), flat orange #FF5A1F,
      * white label, normal size (50dp tall, 15sp medium).
      */
     public static Button button(Context c, String label, View.OnClickListener onClick) {
@@ -545,15 +544,15 @@ public final class Ui {
         return b;
     }
 
-    /** Ghost button: pill, glossy warm fill, warm outline, warm-white label. */
+    /** Ghost button: pill, flat neutral fill, neutral outline, neutral label. */
     public static Button ghostButton(Context c, String label, View.OnClickListener onClick) {
         Colors col = colors(c);
         Button b = baseButton(c, label);
-        int warmOutline = blend(col.stroke, col.accent, 0.28f);
+        int outlineColor = col.stroke;
         Drawable normal = new GlossyDrawable(c, col.surfaceTop,
-                col.surfaceBottom, warmOutline, col.highlight, 999);
+                col.surfaceBottom, outlineColor, col.highlight, 999);
         Drawable pressedFill = new GlossyDrawable(c, col.accentSoft,
-                col.surfaceBottom, warmOutline, col.highlight, 999);
+                col.surfaceBottom, outlineColor, col.highlight, 999);
         b.setBackground(pressed(normal, pressedFill));
         b.setTextColor(col.text);
         b.setOnClickListener(onClick);
@@ -587,7 +586,7 @@ public final class Ui {
                 shape(c, pressedFill, radiusDp, strokeColor));
     }
 
-    /** Normal + pressed drawables (gradient / glossy variants). */
+    /** Normal + pressed drawables. */
     private static StateListDrawable pressed(Drawable normal, Drawable pressedFill) {
         StateListDrawable s = new StateListDrawable();
         s.addState(new int[]{android.R.attr.state_pressed}, pressedFill);
@@ -595,7 +594,7 @@ public final class Ui {
         return s;
     }
 
-    /** List/menu row background: clear at rest, warm tint while pressed. */
+    /** List/menu row background: clear at rest, neutral tint while pressed. */
     public static Drawable pressedRow(Context c) {
         return pressed(shape(c, Color.TRANSPARENT, 20, 0),
                 shape(c, colors(c).accentSoft, 20, 0));
@@ -651,7 +650,7 @@ public final class Ui {
         t.setBackground(on ? accentPill(c)
                            : new GlossyDrawable(c, col.surfaceTop,
                                    col.surfaceBottom,
-                                   blend(col.stroke, col.accent, 0.28f),
+                                   col.stroke,
                                    col.highlight, 999));
         t.setPadding(dp(c, 12), dp(c, 6), dp(c, 12), dp(c, 6));
         t.setLayoutParams(wrapWrap());
@@ -669,7 +668,7 @@ public final class Ui {
     }
 
     /**
-     * Tappable menu row: real vector icon in a quiet warm tile + title +
+     * Tappable menu row: real vector icon in a quiet neutral tile + title +
      * subtitle + chevron icon. The legacy glyph argument is ignored as a
      * glyph; if it names a known icon type it selects that icon, otherwise
      * the icon is inferred from the title. No card-in-card outline - rows
@@ -713,7 +712,7 @@ public final class Ui {
         return r;
     }
 
-    /** 44dp glossy warm circle holding a centred 22dp accent icon. */
+    /** 44dp flat neutral circle holding a centred 22dp icon. */
     public static FrameLayout iconTile(Context c, String type) {
         FrameLayout tile = new FrameLayout(c);
         tile.setBackground(circleGloss(c));
@@ -721,7 +720,7 @@ public final class Ui {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
         lp.setMargins(0, 0, dp(c, 14), 0);
         tile.setLayoutParams(lp);
-        IconView iv = icon(c, type, 22, colors(c).accent);
+        IconView iv = icon(c, type, 22, colors(c).text);
         FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(
                 dp(c, 22), dp(c, 22), Gravity.CENTER);
         iv.setLayoutParams(ilp);
@@ -760,7 +759,7 @@ public final class Ui {
         return IconView.MORE;
     }
 
-    /** Applies the glossy surface look to any view (nav bar, header). */
+    /** Applies the flat surface look to any view (nav bar, header). */
     public static void glassify(Context c, View v, int radiusDp) {
         v.setBackground(glass(c, radiusDp));
         v.setElevation(dp(c, 8));
@@ -768,8 +767,8 @@ public final class Ui {
 
     // ---- Bottom navigation ---------------------------------------------------
     /**
-     * Floating pill nav bar: glossy warm gradient, hairline stroke, top
-     * highlight, fully rounded ends, lifted on a soft shadow. Callers add
+     * Floating pill nav bar: flat neutral fill, hairline stroke, fully
+     * rounded ends, lifted on a soft shadow. Callers add
      * tab items and a centre spacer; the raised mic button overlays the
      * spacer (see {@link #centerMicButton}).
      */
@@ -783,8 +782,8 @@ public final class Ui {
     }
 
     /**
-     * Raised centre mic/orb button for the nav pill: circular orange
-     * gradient, white mic icon, ringed in the background colour so it
+     * Raised centre mic/orb button for the nav pill: circular flat orange,
+     * white mic icon, ringed in the background colour so it
      * reads as cut into the bar. Tap = voice command (caller's listener).
      */
     public static FrameLayout centerMicButton(Context c,
@@ -949,7 +948,7 @@ public final class Ui {
         return iv;
     }
 
-    /** Glossy accent orb of the given dp size, ready to add to a layout. */
+    /** Orb of the given dp size, ready to add to a layout. */
     public static OrbView orb(Context c, int sizeDp) {
         OrbView o = new OrbView(c);
         int size = dp(c, Math.max(1, sizeDp));
@@ -1323,20 +1322,195 @@ public final class Ui {
         }
     }
 
+    // ---- Approved shader-style orb ----------------------------------------
+    // Outer pale pink-white morphing shell ring + inner golden flame ring
+    // with a dark centre, dense uncountable dust and layered glow, on a
+    // fully transparent background. No solid ball, no glass sphere.
+    // Shared by the home OrbView and the transparent overlay service.
+    private static final Paint ORB_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Path ORB_PATH = new Path();
+    private static final int ORB_DUST = 650;
+    private static final float[] DUST_ANGLE = new float[ORB_DUST];
+    private static final float[] DUST_RADIUS = new float[ORB_DUST];
+    private static final float[] DUST_SIZE = new float[ORB_DUST];
+    private static final float[] DUST_SPEED = new float[ORB_DUST];
+    private static final float[] DUST_SEED = new float[ORB_DUST];
+    static {
+        long seed = 0x2545F4914F6CDD1DL;
+        for (int i = 0; i < ORB_DUST; i++) {
+            seed = seed * 6364136223846793005L + 1442695040888963407L;
+            float a = ((seed >>> 33) & 0xFFFF) / 65535f;
+            seed = seed * 6364136223846793005L + 1442695040888963407L;
+            float b = ((seed >>> 33) & 0xFFFF) / 65535f;
+            seed = seed * 6364136223846793005L + 1442695040888963407L;
+            float c = ((seed >>> 33) & 0xFFFF) / 65535f;
+            DUST_ANGLE[i] = a * 6.2831855f;
+            // Bias dust into the annulus between the two rings, with a
+            // scattered halo outside the shell and a little inside.
+            DUST_RADIUS[i] = b < 0.62f ? 0.52f + 0.46f * c
+                    : (b < 0.85f ? 0.98f + 0.10f * c : 0.18f + 0.34f * c);
+            DUST_SIZE[i] = 0.5f + 1.1f * c * c;
+            DUST_SPEED[i] = (0.02f + 0.05f * a) * (i % 3 == 0 ? -1f : 1f);
+            DUST_SEED[i] = c * 6.2831855f;
+        }
+    }
+
+    private static float orbNoise(double a, double t, double s1, double s2) {
+        return (float) (0.55 * Math.sin(3 * a + t * s1)
+                + 0.30 * Math.sin(7 * a - t * s2)
+                + 0.15 * Math.sin(13 * a + t * (s1 + s2)));
+    }
+
     /**
-     * Glossy accent sphere: radial-gradient body (bright warm core offset to
-     * the top-left, deep burnt-orange edge), a soft white highlight, an
-     * outer glow, and a ring of small accent particles. A slow ValueAnimator
-     * pulse breathes the glow, particles and sphere scale. The animator runs
-     * only while attached; all radii are guarded so a zero-size layout can
-     * never crash drawing.
+     * Draws the orb centred at (cx, cy) inside maxR. {@code timeSec} is a
+     * continuously increasing clock; {@code level} 0..1 is the voice level
+     * the orb beats with. Background is left untouched (transparent).
+     */
+    public static void drawOrb(Canvas canvas, float cx, float cy,
+                               float maxR, float timeSec, float level) {
+        if (canvas == null || maxR <= 2f) return;
+        float lvl = Math.max(0f, Math.min(1f, level));
+        double t = timeSec;
+        // Heartbeat: lub-dub, roughly every 1.15s.
+        double beatPhase = (t % 1.15) / 1.15;
+        float beat = (float) (Math.exp(-Math.pow((beatPhase - 0.08) * 9, 2))
+                + 0.55 * Math.exp(-Math.pow((beatPhase - 0.24) * 11, 2)));
+        float scale = 1f + 0.018f * beat + 0.085f * lvl;
+        float R = Math.min(maxR * 0.97f, maxR * 0.86f * scale);
+        Paint p = ORB_PAINT;
+        p.setShader(null);
+
+        // Wide soft glow (faint; the rings carry the brightness).
+        float glowR = Math.max(1f, R * 1.18f);
+        p.setStyle(Paint.Style.FILL);
+        p.setShader(new RadialGradient(cx, cy, glowR,
+                new int[]{withAlpha(0xFFFF8A3D, 30 + Math.round(46f * lvl)),
+                        withAlpha(0xFFFF5A1F, 12), withAlpha(0xFFFF5A1F, 0)},
+                new float[]{0f, 0.62f, 1f}, Shader.TileMode.CLAMP));
+        canvas.drawCircle(cx, cy, glowR, p);
+        p.setShader(null);
+
+        // Dark centre disc, fading out before the golden ring.
+        float darkR = Math.max(1f, R * 0.56f);
+        p.setShader(new RadialGradient(cx, cy, darkR,
+                new int[]{Color.argb(215, 4, 4, 6),
+                        Color.argb(170, 6, 5, 8), Color.argb(0, 6, 5, 8)},
+                new float[]{0f, 0.72f, 1f}, Shader.TileMode.CLAMP));
+        canvas.drawCircle(cx, cy, darkR, p);
+        p.setShader(null);
+
+        // Dense dust: sand-like, scattered, slowly flowing, twinkling.
+        for (int i = 0; i < ORB_DUST; i++) {
+            float ang = DUST_ANGLE[i] + (float) t * DUST_SPEED[i]
+                    * (1f + 2.2f * lvl);
+            float rad = R * DUST_RADIUS[i]
+                    * (1f + 0.03f * (float) Math.sin(t * 1.3 + DUST_SEED[i])
+                    + 0.05f * lvl);
+            float px = cx + (float) Math.cos(ang) * rad;
+            float py = cy + (float) Math.sin(ang) * rad;
+            float tw = 0.35f + 0.65f * (float) Math.abs(
+                    Math.sin(t * 1.7 + DUST_SEED[i] * 3.1f));
+            int col = DUST_RADIUS[i] < 0.72f ? 0xFFFFC21F
+                    : (DUST_RADIUS[i] < 0.98f ? 0xFFFF9A66 : 0xFFFFE3D3);
+            p.setColor(withAlpha(col,
+                    Math.round((26f + 95f * tw) * (0.75f + 0.45f * lvl))));
+            canvas.drawCircle(px, py,
+                    Math.max(0.4f, DUST_SIZE[i] * (0.8f + 0.5f * lvl)), p);
+        }
+
+        // Filament wisps curling inside the shell, counter-flowing.
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        for (int i = 0; i < 46; i++) {
+            double a0 = i * 2.399963 + t * 0.11;
+            float rr = R * (0.60f + 0.34f * ((i * 37 % 100) / 100f));
+            float sweep = 0.45f + 0.8f * ((i * 53 % 100) / 100f);
+            float wob = 1f + 0.035f * orbNoise(a0, t, 0.9, 1.4);
+            p.setStrokeWidth(Math.max(0.7f, R * 0.006f));
+            p.setColor(withAlpha(i % 3 == 0 ? 0xFFFFC21F : 0xFFFFD9C4,
+                    20 + (i * 29 % 46)));
+            RectF arc = new RectF(cx - rr * wob, cy - rr * wob,
+                    cx + rr * wob, cy + rr * wob);
+            canvas.drawArc(arc, (float) Math.toDegrees(a0),
+                    (float) Math.toDegrees(sweep), false, p);
+        }
+
+        // Inner golden flame ring: morphing radius with flame peaks.
+        float innerR = R * 0.54f * (1f + 0.05f * lvl + 0.012f * beat);
+        drawMorphRing(canvas, cx, cy, innerR, t, true, lvl);
+        // Outer pale shell ring.
+        drawMorphRing(canvas, cx, cy, R, t, false, lvl);
+        p.setStrokeCap(Paint.Cap.BUTT);
+        p.setStyle(Paint.Style.FILL);
+    }
+
+    /** One morphing ring, drawn in layered glow passes. */
+    private static void drawMorphRing(Canvas canvas, float cx, float cy,
+                                      float baseR, double t,
+                                      boolean golden, float lvl) {
+        int seg = 160;
+        Path path = ORB_PATH;
+        path.reset();
+        for (int i = 0; i <= seg; i++) {
+            double a = Math.PI * 2d * i / seg;
+            float m;
+            if (golden) {
+                double flame = Math.pow(Math.max(0d,
+                        Math.sin(5 * a - t * 2.1
+                                + 1.3 * Math.sin(3 * a + t * 0.8))), 3d);
+                double flame2 = Math.pow(Math.max(0d,
+                        Math.sin(9 * a + t * 3.0)), 4d);
+                m = 1f + 0.045f * orbNoise(a, t, 1.6, 2.3)
+                        + (0.13f + 0.10f * lvl) * (float) flame
+                        + 0.06f * (float) flame2;
+            } else {
+                m = 1f + 0.038f * orbNoise(a, t, 0.7, 1.15)
+                        + 0.012f * (float) Math.sin(21 * a - t * 2.6);
+            }
+            float r = baseR * m;
+            float x = cx + (float) Math.cos(a) * r;
+            float y = cy + (float) Math.sin(a) * r;
+            if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+        }
+        path.close();
+        Paint p = ORB_PAINT;
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        if (golden) {
+            // Wide halo, body, bright core.
+            p.setStrokeWidth(Math.max(2f, baseR * 0.11f));
+            p.setColor(withAlpha(0xFFFF7A00, 34 + Math.round(30f * lvl)));
+            canvas.drawPath(path, p);
+            p.setStrokeWidth(Math.max(1.4f, baseR * 0.045f));
+            p.setColor(withAlpha(0xFFFFA51F, 105));
+            canvas.drawPath(path, p);
+            p.setStrokeWidth(Math.max(1f, baseR * 0.016f));
+            p.setColor(withAlpha(0xFFFFD21F, 225));
+            canvas.drawPath(path, p);
+        } else {
+            p.setStrokeWidth(Math.max(2f, baseR * 0.055f));
+            p.setColor(withAlpha(0xFFFFB59A, 30 + Math.round(24f * lvl)));
+            canvas.drawPath(path, p);
+            p.setStrokeWidth(Math.max(1.3f, baseR * 0.022f));
+            p.setColor(withAlpha(0xFFFFD9C4, 92));
+            canvas.drawPath(path, p);
+            p.setStrokeWidth(Math.max(0.9f, baseR * 0.008f));
+            p.setColor(withAlpha(0xFFFFF3EA, 215));
+            canvas.drawPath(path, p);
+        }
+    }
+
+    /**
+     * The approved orb on a transparent background (see {@link #drawOrb}).
+     * Beats on its own heartbeat; {@link #setLevel(float)} makes it beat
+     * with the voice. Animator runs only while attached.
      */
     public static final class OrbView extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private ValueAnimator pulse;
-        private float phase = 0f;
+        private ValueAnimator ticker;
         private boolean pulsing = true;
         private int orbColor = ACCENT;
+        private float level = 0f;
+        private float targetLevel = 0f;
 
         public OrbView(Context c) {
             super(c);
@@ -1352,22 +1526,23 @@ public final class Ui {
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
 
-        /** Recolours the sphere; defaults to the single accent. */
-        public void setColor(int color) {
-            this.orbColor = color;
-            invalidate();
-        }
+        /** Kept for API compatibility; the orb has its own palette. */
+        public void setColor(int color) { this.orbColor = color; }
 
         public int getColor() { return orbColor; }
 
-        /** Turns the breathing pulse on or off (on by default). */
+        /** Voice level 0..1 the orb beats with. */
+        public void setLevel(float l) {
+            targetLevel = Math.max(0f, Math.min(1f, l));
+        }
+
+        /** Turns the animation on or off (on by default). */
         public void setPulsing(boolean pulsing) {
             this.pulsing = pulsing;
             if (pulsing) {
-                if (isAttachedToWindow()) startPulse();
+                if (isAttachedToWindow()) startTicker();
             } else {
-                stopPulse();
-                phase = 0f;
+                stopTicker();
                 invalidate();
             }
         }
@@ -1385,37 +1560,36 @@ public final class Ui {
         @Override
         protected void onAttachedToWindow() {
             super.onAttachedToWindow();
-            if (pulsing) startPulse();
+            if (pulsing) startTicker();
         }
 
         @Override
         protected void onDetachedFromWindow() {
-            stopPulse();
+            stopTicker();
             super.onDetachedFromWindow();
         }
 
-        private void startPulse() {
-            if (pulse != null && pulse.isRunning()) return;
-            pulse = ValueAnimator.ofFloat(0f, 1f);
-            pulse.setDuration(2400L);
-            pulse.setRepeatMode(ValueAnimator.REVERSE);
-            pulse.setRepeatCount(ValueAnimator.INFINITE);
-            pulse.setInterpolator(new DecelerateInterpolator());
-            pulse.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+        private void startTicker() {
+            if (ticker != null && ticker.isRunning()) return;
+            ticker = ValueAnimator.ofFloat(0f, 1f);
+            ticker.setDuration(1000L);
+            ticker.setRepeatCount(ValueAnimator.INFINITE);
+            ticker.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
                 @Override
                 public void onAnimationUpdate(ValueAnimator animation) {
-                    Object v = animation.getAnimatedValue();
-                    phase = v instanceof Float ? (Float) v : 0f;
+                    float k = targetLevel > level ? 0.45f : 0.16f;
+                    level += (targetLevel - level) * k;
+                    targetLevel *= 0.92f;
                     invalidate();
                 }
             });
-            pulse.start();
+            ticker.start();
         }
 
-        private void stopPulse() {
-            if (pulse != null) {
-                pulse.cancel();
-                pulse = null;
+        private void stopTicker() {
+            if (ticker != null) {
+                ticker.cancel();
+                ticker = null;
             }
         }
 
@@ -1427,91 +1601,9 @@ public final class Ui {
             if (w <= 0 || h <= 0) return;
             float cx = getPaddingLeft() + w / 2f;
             float cy = getPaddingTop() + h / 2f;
-            // Leave room for the particle ring and glow inside the view.
-            float maxR = Math.min(w, h) / 2f;
-            float r = maxR * 0.72f * (0.98f + 0.04f * phase);
-            if (r <= 1f || maxR <= 1f) return;
-
-            // Outer glow.
-            float glowR = Math.max(1f, r * (1.35f + 0.12f * phase));
-            paint.setStyle(Paint.Style.FILL);
-            paint.setShader(new RadialGradient(cx, cy, glowR,
-                    new int[]{
-                            withAlpha(orbColor, 90 + Math.round(50f * phase)),
-                            withAlpha(orbColor, 28),
-                            withAlpha(orbColor, 0)},
-                    new float[]{0f, 0.55f, 1f},
-                    Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx, cy, glowR, paint);
-            paint.setShader(null);
-
-            // Particle ring: deterministic sizes/alphas, slow drift with phase.
-            int count = 28;
-            float ringR = r * 1.22f;
-            for (int i = 0; i < count; i++) {
-                double angle = (Math.PI * 2d * i / count) + phase * 0.35d;
-                float wobble = 1f + 0.05f * (float) Math.sin(i * 2.7d + phase * 6.28d);
-                float px = cx + (float) Math.cos(angle) * ringR * wobble;
-                float py = cy + (float) Math.sin(angle) * ringR * wobble;
-                float pr = Math.max(0.8f, r * 0.022f
-                        * (0.6f + 0.7f * (float) Math.abs(Math.sin(i * 1.93d))));
-                int alpha = 70 + Math.round(120f
-                        * (float) Math.abs(Math.sin(i * 1.31d + phase * 3.14d)));
-                paint.setColor(withAlpha(i % 5 == 0 ? Color.WHITE : orbColor,
-                        Math.min(255, alpha)));
-                canvas.drawCircle(px, py, pr, paint);
-            }
-
-            // Sphere body: bright core offset top-left, deep edge bottom-right.
-            float coreX = cx - r * 0.38f;
-            float coreY = cy - r * 0.42f;
-            float bodyR = Math.max(1f, r * 1.55f);
-            paint.setShader(new RadialGradient(coreX, coreY, bodyR,
-                    new int[]{
-                            0xFFFFE3D3,
-                            blend(orbColor, Color.WHITE, 0.35f),
-                            orbColor,
-                            blend(orbColor, Color.BLACK, 0.55f),
-                            0xFF2A0E04},
-                    new float[]{0f, 0.28f, 0.55f, 0.85f, 1f},
-                    Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx, cy, r, paint);
-            paint.setShader(null);
-
-            // Rim light along the edge.
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Math.max(1f, r * 0.012f));
-            paint.setColor(withAlpha(Color.WHITE, 46));
-            canvas.drawCircle(cx, cy, Math.max(1f, r - paint.getStrokeWidth()), paint);
-            paint.setStyle(Paint.Style.FILL);
-
-            // Glossy highlight, top-left.
-            float hx = cx - r * 0.36f;
-            float hy = cy - r * 0.44f;
-            float hr = Math.max(1f, r * 0.42f);
-            paint.setShader(new RadialGradient(hx, hy, hr,
-                    new int[]{withAlpha(Color.WHITE, 190),
-                            withAlpha(Color.WHITE, 60),
-                            withAlpha(Color.WHITE, 0)},
-                    new float[]{0f, 0.45f, 1f},
-                    Shader.TileMode.CLAMP));
-            canvas.save();
-            canvas.scale(1f, 0.72f, hx, hy);
-            canvas.drawCircle(hx, hy, hr, paint);
-            canvas.restore();
-            paint.setShader(null);
-
-            // Small bounce light, bottom edge, in the accent.
-            float bx = cx + r * 0.30f;
-            float by = cy + r * 0.62f;
-            float br = Math.max(1f, r * 0.5f);
-            paint.setShader(new RadialGradient(bx, by, br,
-                    new int[]{withAlpha(blend(orbColor, Color.WHITE, 0.25f), 70),
-                            withAlpha(orbColor, 0)},
-                    new float[]{0f, 1f},
-                    Shader.TileMode.CLAMP));
-            canvas.drawCircle(bx, by, br, paint);
-            paint.setShader(null);
+            drawOrb(canvas, cx, cy, Math.min(w, h) / 2f,
+                    System.currentTimeMillis() / 1000f, level);
         }
     }
+
 }
