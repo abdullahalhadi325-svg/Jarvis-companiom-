@@ -57,3 +57,20 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+
+// Actions uploads a fixed path; make sure the APK lands there whatever
+// name/ABI folder Gradle chose.
+tasks.register('copyApkForUpload', Copy) {
+    from(layout.buildDirectory.dir('outputs/apk/debug')) {
+        include '**/*.apk'
+        exclude '**/app-debug.apk'
+    }
+    into(layout.buildDirectory.dir('outputs/apk/debug'))
+    rename { 'app-debug.apk' }
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+}
+afterEvaluate {
+    tasks.named('assembleDebug') {
+        finalizedBy(tasks.named('copyApkForUpload'))
+    }
+}
