@@ -55,7 +55,7 @@ try {
 
 
 
-tasks.named('assembleDebug') {
+afterEvaluate { tasks.named('assembleDebug').configure {
     doLast {
         def apks = fileTree(dir: layout.buildDirectory.get().asFile, include: '**/*.apk').files
         println "APKs in build dir: ${apks}"
@@ -70,4 +70,5 @@ tasks.named('assembleDebug') {
             println "Copied ${src} -> ${dest} (${dest.length()} bytes)"
         }
     }
+}
 }
