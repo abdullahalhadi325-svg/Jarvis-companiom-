@@ -58,21 +58,22 @@ try {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
 
-// Actions uploads a fixed path; copy the built APK there in doLast so
-// Gradle sees no overlapping task outputs.
+// Actions uploads a fixed path; copy the built APK there.
 afterEvaluate {
     tasks.named('assembleDebug').configure {
         doLast {
-            def debugDir = layout.buildDirectory.dir('outputs/apk/debug').get().asFile
+            def apkRoot = layout.buildDirectory.dir('outputs/apk').get().asFile
+            def debugDir = new File(apkRoot, 'debug')
             def target = new File(debugDir, 'app-debug.apk')
-            if (!target.exists()) {
-                def apks = fileTree(layout.buildDirectory.dir('outputs/apk')) {
-                    include '**/*.apk'
-                }.files.findAll { it.name != 'app-debug.apk' }
-                if (!apks.isEmpty()) {
-                    debugDir.mkdirs()
-                    target.bytes = apks.first().bytes
-                }
+            def apks = []
+            apkRoot.eachFileRecurse { f ->
+                if (f.name.endsWith('.apk') && f != target) apks << f
+            }
+            println "APK outputs found: ${apks}"
+            if (!apks.isEmpty()) {
+                debugDir.mkdirs()
+                target.bytes = apks.max { it.length() }.bytes
+                println "Copied APK to ${target} (${target.length()} bytes)"
             }
         }
     }
