@@ -6,7 +6,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        // plugin disabled bisect test
+        registerPlugin(JarvisNativePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

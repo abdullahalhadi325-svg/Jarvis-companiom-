@@ -150,6 +150,18 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // First launch: auto-open permission wizard + system runtime dialogs
+    // (mic/camera/location/contacts/phone/media), like other apps.
+    // Special permissions stay guided buttons in the wizard.
+    if (isNative && !localStorage.getItem('jarvis-perm-wizard-done')) {
+      localStorage.setItem('jarvis-perm-wizard-done', '1');
+      setSub('permissions');
+      setTimeout(() => {
+        void requestPermission('runtimeAll')
+          .then(() => setTimeout(() => void refreshPerms(), 800))
+          .catch(() => undefined);
+      }, 600);
+    }
     void refreshPerms(); void refreshStatus(); void refreshModels();
     void refreshFocus(); void backendSync();
     // History retention: 30 days.
