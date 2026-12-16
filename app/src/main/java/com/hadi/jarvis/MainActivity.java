@@ -93,16 +93,48 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Color.TRANSPARENT);
-        getWindow().setNavigationBarColor(Ui.colors(this).navFill);
-        if (!Ui.isDark(this) && Build.VERSION.SDK_INT >= 23) {
-            getWindow().getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        try {
+            getWindow().setStatusBarColor(Color.TRANSPARENT);
+            getWindow().setNavigationBarColor(Ui.colors(this).navFill);
+            if (!Ui.isDark(this) && Build.VERSION.SDK_INT >= 23) {
+                getWindow().getDecorView().setSystemUiVisibility(
+                        View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+            }
+            try { initTts(); } catch (Throwable ignored) {}
+            setContentView(buildScaffold());
+            show("home");
+            try { startPoll(); } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            showFatal(t);
         }
-        initTts();
-        setContentView(buildScaffold());
-        show("home");
-        startPoll();
+    }
+
+    /** Last-resort error screen: never crash on launch, show the trace. */
+    private void showFatal(Throwable t) {
+        try {
+            java.io.StringWriter sw = new java.io.StringWriter();
+            t.printStackTrace(new java.io.PrintWriter(sw));
+            ScrollView sv = new ScrollView(this);
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            int pad = Ui.dp(this, 20);
+            box.setPadding(pad, pad, pad, pad);
+            TextView title = new TextView(this);
+            title.setText("জার্ভিস চালু হতে সমস্যা হয়েছে");
+            title.setTextSize(20f);
+            box.addView(title);
+            TextView body = new TextView(this);
+            body.setText(sw.toString());
+            body.setTextSize(12f);
+            body.setTextIsSelectable(true);
+            box.addView(body);
+            sv.addView(box);
+            setContentView(sv);
+        } catch (Throwable ignored) {
+            TextView tv = new TextView(this);
+            tv.setText("Jarvis error: " + t);
+            setContentView(tv);
+        }
     }
 
     @Override
@@ -201,6 +233,7 @@ public class MainActivity extends Activity {
     private void show(String target) {
         screen = target;
         orb = null; commandInput = null; replyView = null; micStatus = null;
+        if (content == null) return;
         content.removeAllViews();
         try {
         switch (target) {
@@ -241,7 +274,7 @@ public class MainActivity extends Activity {
             navButtons[i].setTypeface(android.graphics.Typeface.create("sans", sel ? android.graphics.Typeface.BOLD
                             : android.graphics.Typeface.NORMAL));
         }
-        scroll.post(() -> scroll.scrollTo(0, 0));
+        if (scroll != null) scroll.post(() -> scroll.scrollTo(0, 0));
     }
 
     private void addTitle(String title, String subtitle) {
@@ -263,7 +296,7 @@ public class MainActivity extends Activity {
         LinearLayout orbCard = Ui.card(this);
         orbCard.setGravity(Gravity.CENTER_HORIZONTAL);
         orb = new OrbView(this);
-        int orbSize = Ui.dp(this, 168 + Store.i(this, "orb_size", 0));
+        int orbSize = Ui.dp(this, Math.max(96, Math.min(260, 168 + Store.i(this, "orb_size", 0))));
         LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(orbSize, orbSize);
         olp.gravity = Gravity.CENTER_HORIZONTAL;
         orb.setLayoutParams(olp);
@@ -479,7 +512,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] grants) {
         super.onRequestPermissionsResult(code, perms, grants);
-        boolean ok = grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED;
+        boolean ok = grants != null && grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED;
         if (code == REQ_MIC) {
             if (ok) startListening();
             else toast("মাইক্রোফোন অনুমতি ছাড়া ভয়েস চলবে না");
@@ -498,9 +531,13 @@ public class MainActivity extends Activity {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
+            try { drawOrb(canvas); } catch (Throwable ignored) {}
+        }
+
+        private void drawOrb(Canvas canvas) {
             float cx = getWidth() / 2f, cy = getHeight() / 2f;
             float base = Math.min(cx, cy);
+            if (base <= 1f) return;
             float t = (SystemClock.uptimeMillis() % 2400) / 2400f;
             float pulse = 0.92f + 0.08f * (float) Math.sin(t * Math.PI * 2);
             if (listening) pulse = 0.96f + 0.10f * (float) Math.sin(t * Math.PI * 6);
@@ -515,7 +552,7 @@ public class MainActivity extends Activity {
             // Body
             float r = base * 0.72f * pulse;
             paint.setShader(new RadialGradient(cx - r * 0.35f, cy - r * 0.4f, r * 1.5f,
-                    new int[]{0xFFD7F5EF, Ui.ACCENT, Ui.ACCENT},
+                    new int[]{0xFFD7F5EF, Ui.ACCENT, Ui.ACCENT, Ui.ACCENT},
                     new float[]{0f, 0.35f, 0.75f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawCircle(cx, cy, r, paint);
 

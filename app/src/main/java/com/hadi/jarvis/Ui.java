@@ -64,6 +64,7 @@ public final class Ui {
 
     // ---- Theme -------------------------------------------------------------
     public static boolean isDark(Context c) {
+        if (c == null) return false;
         String t = "system";
         try { t = Store.s(c, "theme", "system"); } catch (Throwable ignored) {}
         if ("dark".equals(t)) return true;
@@ -82,6 +83,7 @@ public final class Ui {
 
     // ---- Metrics -----------------------------------------------------------
     public static int dp(Context c, int v) {
+        if (c == null) return v;
         return Math.round(TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics()));
     }
@@ -235,7 +237,7 @@ public final class Ui {
     }
 
     private static StateListDrawable pressed(Context c, GradientDrawable normal) {
-        GradientDrawable down = (GradientDrawable) normal.mutate();
+        GradientDrawable down = normal; try { normal.mutate(); } catch (Throwable ignored) {}
         // Rebuild a dimmer copy for the pressed state.
         GradientDrawable dim = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,

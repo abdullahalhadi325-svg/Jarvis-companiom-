@@ -38,7 +38,7 @@ public final class Backend{
   new Thread(()->{try{
    BatteryManager bm=(BatteryManager)a.getSystemService(Context.BATTERY_SERVICE);
    int batt=bm!=null?bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY):-1;
-   JSONObject b=new JSONObject();b.put("battery",batt);b.put("app_version","22.0");b.put("network","android");
+   JSONObject b=new JSONObject();b.put("battery",batt);b.put("app_version","23.0");b.put("network","android");
    req(a,"POST","/device/heartbeat",b.toString());cb.msg("Connected  Muse pairing kaj korche");
   }catch(Throwable e){cb.msg("Connect holo na: "+e.getMessage());}}).start();}
  public static void poll(Activity a,Cb cb){
