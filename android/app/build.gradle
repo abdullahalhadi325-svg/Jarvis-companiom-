@@ -16,11 +16,6 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    applicationVariants.all { variant ->
-        variant.outputs.all { output ->
-            outputFileName = "app-debug.apk"
-        }
-    }
     buildTypes {
         release {
             minifyEnabled false
@@ -58,23 +53,3 @@ try {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
 
-// Actions uploads a fixed path; copy the built APK there.
-afterEvaluate {
-    tasks.named('assembleDebug').configure {
-        doLast {
-            def apkRoot = layout.buildDirectory.dir('outputs/apk').get().asFile
-            def debugDir = new File(apkRoot, 'debug')
-            def target = new File(debugDir, 'app-debug.apk')
-            def apks = []
-            apkRoot.eachFileRecurse { f ->
-                if (f.name.endsWith('.apk') && f != target) apks << f
-            }
-            println "APK outputs found: ${apks}"
-            if (!apks.isEmpty()) {
-                debugDir.mkdirs()
-                target.bytes = apks.max { it.length() }.bytes
-                println "Copied APK to ${target} (${target.length()} bytes)"
-            }
-        }
-    }
-}
