@@ -59,7 +59,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Jarvis v28 — native Java, framework only (no WebView/Capacitor/AndroidX).
+ * Jarvis v29 design — native Java, framework only (no WebView/Capacitor/AndroidX).
+ * Warm brown-black gradient, glossy cards, pill buttons, floating pill nav
+ * with a raised centre mic button (tap = voice command).
  * English UI, Bangla voice/text replies. All heavy lifting lives in helper classes:
  * Reflex, Prayer, DeviceInfo, Perms, Models, Backend, Store, FocusStore,
  * Schedule, WakeService. This activity only renders and wires them.
@@ -70,16 +72,21 @@ public class MainActivity extends Activity {
     private static final int REQ_LOCATION = 1002;
     private static final int REQ_RINGTONE = 7001;
 
-    private static final String[] TABS = {"home", "prayer", "focus", "phone", "more"};
-    private static final String[] TAB_LABELS = {"Home", "Prayer", "Focus", "Phone", "More"};
+    // Four tabs flank the raised centre mic button (2 + mic + 2), per the
+    // v29 reference nav. The Phone screen stays fully reachable from Home
+    // ("View phone details" / Phone status) and from More > Phone.
+    private static final String[] TABS = {"home", "prayer", "focus", "more"};
+    private static final String[] TAB_LABELS = {"Home", "Prayer", "Focus", "More"};
     // Real vector icons by name (Ui.icon / Ui.IconView when present,
     // canvas-drawn fallback otherwise) — no emoji, no glyph icons.
-    private static final String[] TAB_ICONS = {"home", "prayer", "focus", "phone", "more"};
+    private static final String[] TAB_ICONS = {"home", "prayer", "focus", "more"};
 
     private LinearLayout content;
     private ScrollView scroll;
     private LinearLayout[] navItems;
     private TextView[] navLabels;
+    private View navMic;        // raised centre accent mic button in the nav pill
+    private TextView navMicLabel;
     private String screen = "home";
     private String backTo = null;
 
@@ -126,7 +133,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         try {
             getWindow().setStatusBarColor(Color.TRANSPARENT);
-            getWindow().setNavigationBarColor(Ui.colors(this).navFill);
+            getWindow().setNavigationBarColor(Ui.colors(this).bgBottom);
             if (!Ui.isDark(this) && Build.VERSION.SDK_INT >= 23) {
                 getWindow().getDecorView().setSystemUiVisibility(
                         View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
@@ -211,13 +218,13 @@ public class MainActivity extends Activity {
     private View buildScaffold() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        // Premium near-black in dark theme; light theme keeps its own bg.
-        if (Ui.isDark(this)) root.setBackgroundColor(Ui.colors(this).bgTop);
-        else root.setBackground(Ui.background(this));
-        root.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 10));
+        // v29 warm gradient: #120603 -> #1E0A04 -> #0A0302 (dark).
+        root.setBackground(Ui.background(this));
+        root.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 8));
 
-        // Header
+        // Header: avatar circle + title/date + theme pill.
         LinearLayout header = Ui.row(this);
+        header.addView(Ui.avatarWithStatus(this, "Hadi"));
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.setLayoutParams(Ui.weight(1f));
@@ -268,13 +275,42 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         root.addView(scroll);
 
-        // Bottom navigation — floating rounded bar, real icon above label.
-        LinearLayout nav = Ui.row(this);
-        Ui.glassify(this, nav, 24);
-        nav.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+        // Bottom navigation — floating glossy pill bar, 2 tabs + raised
+        // centre accent mic button + 2 tabs. Tap the mic = voice command.
+        FrameLayout navWrap = new FrameLayout(this);
+        LinearLayout.LayoutParams navWrapLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 92));
+        navWrapLp.setMargins(0, Ui.dp(this, 4), 0, Ui.dp(this, 2));
+        navWrap.setLayoutParams(navWrapLp);
+        // Let the raised mic and the pill shadow draw outside their bounds.
+        navWrap.setClipChildren(false);
+        navWrap.setClipToPadding(false);
+
+        LinearLayout nav = Ui.navBar(this);
+        FrameLayout.LayoutParams navLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 66),
+                Gravity.BOTTOM);
+        navLp.setMargins(Ui.dp(this, 2), 0, Ui.dp(this, 2), Ui.dp(this, 4));
+        nav.setLayoutParams(navLp);
         navItems = new LinearLayout[TABS.length];
         navLabels = new TextView[TABS.length];
         for (int i = 0; i < TABS.length; i++) {
+            if (i == TABS.length / 2) {
+                // Centre slot: spacer under the raised mic, "Voice" label
+                // sits inside the pill below the button.
+                LinearLayout centre = new LinearLayout(this);
+                centre.setOrientation(LinearLayout.VERTICAL);
+                centre.setGravity(Gravity.CENTER);
+                centre.setLayoutParams(new LinearLayout.LayoutParams(0,
+                        ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                centre.addView(Ui.spacer(this, 30));
+                navMicLabel = Ui.text(this, "Voice", 11f, false);
+                navMicLabel.setGravity(Gravity.CENTER);
+                navMicLabel.setTextColor(Ui.colors(this).muted);
+                navMicLabel.setLayoutParams(Ui.wrapWrap());
+                centre.addView(navMicLabel);
+                nav.addView(centre);
+            }
             final String tab = TABS[i];
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
@@ -282,13 +318,12 @@ public class MainActivity extends Activity {
             item.setContentDescription(TAB_LABELS[i]);
             item.setClickable(true);
             item.setFocusable(true);
-            item.setMinimumHeight(Ui.dp(this, 58));
-            item.setPadding(0, Ui.dp(this, 7), 0, Ui.dp(this, 7));
+            item.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    ViewGroup.LayoutParams.MATCH_PARENT, 1f);
             lp.setMargins(Ui.dp(this, 2), 0, Ui.dp(this, 2), 0);
             item.setLayoutParams(lp);
-            item.addView(iconView(TAB_ICONS[i], Ui.colors(this).muted, 24));
+            item.addView(iconView(TAB_ICONS[i], Ui.colors(this).muted, 23));
             TextView label = Ui.text(this, TAB_LABELS[i], 11f, false);
             label.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams llp = Ui.wrapWrap();
@@ -301,7 +336,16 @@ public class MainActivity extends Activity {
             navLabels[i] = label;
             nav.addView(item);
         }
-        root.addView(nav);
+        navWrap.addView(nav);
+
+        // Raised centre mic/orb button, overlapping the pill's top edge.
+        navMic = Ui.centerMicButton(this, v -> onCenterMic());
+        FrameLayout.LayoutParams micLp = new FrameLayout.LayoutParams(
+                Ui.dp(this, 62), Ui.dp(this, 62),
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        navMic.setLayoutParams(micLp);
+        navWrap.addView(navMic);
+        root.addView(navWrap);
         return root;
     }
 
@@ -371,7 +415,7 @@ public class MainActivity extends Activity {
                     ? Ui.solid(this, Ui.colors(this).accentSoft, 999)
                     : Ui.solid(this, Color.TRANSPARENT, 999));
             navItems[i].removeViewAt(0);
-            navItems[i].addView(iconView(TAB_ICONS[i], color, 24), 0);
+            navItems[i].addView(iconView(TAB_ICONS[i], color, 23), 0);
             navLabels[i].setTextColor(color);
             navLabels[i].setTypeface(android.graphics.Typeface.create(
                     sel ? "sans-medium" : "sans",
@@ -422,7 +466,7 @@ public class MainActivity extends Activity {
         content.addView(sub);
 
         FrameLayout orbWrap = new FrameLayout(this);
-        int wrapSize = Ui.dp(this, 196);
+        int wrapSize = Ui.dp(this, 180);
         LinearLayout.LayoutParams wrapLp = new LinearLayout.LayoutParams(
                 wrapSize, wrapSize);
         wrapLp.gravity = Gravity.CENTER_HORIZONTAL;
@@ -447,9 +491,9 @@ public class MainActivity extends Activity {
             orbWrap.addView(ring);
             startRingPulse(ring, i * 900L);
         }
-        micOrb = orbView(188);
+        micOrb = orbView(172);
         FrameLayout.LayoutParams orbLp = new FrameLayout.LayoutParams(
-                Ui.dp(this, 188), Ui.dp(this, 188), Gravity.CENTER);
+                Ui.dp(this, 172), Ui.dp(this, 172), Gravity.CENTER);
         micOrb.setLayoutParams(orbLp);
         orbWrap.addView(micOrb);
         View micIcon = iconView("mic", Color.WHITE, 46);
@@ -464,7 +508,8 @@ public class MainActivity extends Activity {
         content.addView(orbWrap);
 
         micStatus = Ui.mutedText(this, listening
-                ? "Listening… speak now" : "Tap the orb for a voice command", 13.5f);
+                ? "Listening… speak now"
+                : "Tap the orb — or the mic below — for a voice command", 13.5f);
         micStatus.setGravity(Gravity.CENTER);
         content.addView(micStatus);
         content.addView(Ui.spacer(this, 16));
@@ -481,15 +526,29 @@ public class MainActivity extends Activity {
         replyCard.addView(replyView);
         content.addView(replyCard);
 
-        // Command card — typing alternative to the mic above
+        // Command card — typing alternative to the mic above: pill input
+        // with the orange Send pill beside it.
         LinearLayout cmd = Ui.card(this);
+        int cmdPad = Ui.dp(this, 14);
+        cmd.setPadding(cmdPad, cmdPad, cmdPad, cmdPad);
+        LinearLayout cmdRow = Ui.row(this);
         commandInput = Ui.input(this, "Type a command… e.g. remind me in 10 minutes");
-        cmd.addView(commandInput);
-        cmd.addView(Ui.button(this, "Send", v -> {
+        LinearLayout.LayoutParams inputLp = Ui.weight(1f);
+        inputLp.setMargins(0, 0, Ui.dp(this, 10), 0);
+        commandInput.setLayoutParams(inputLp);
+        cmdRow.addView(commandInput);
+        Button sendBtn = Ui.button(this, "Send", v -> {
             String t = commandInput.getText().toString();
             commandInput.setText("");
             submitCommand(t, false);
-        }));
+        });
+        LinearLayout.LayoutParams sendLp = Ui.wrapWrap();
+        sendLp.setMargins(0, 0, 0, 0);
+        sendBtn.setLayoutParams(sendLp);
+        sendBtn.setPadding(Ui.dp(this, 22), Ui.dp(this, 10),
+                Ui.dp(this, 22), Ui.dp(this, 10));
+        cmdRow.addView(sendBtn);
+        cmd.addView(cmdRow);
         content.addView(cmd);
 
         // Quick commands — 2-column dashboard cards
@@ -517,6 +576,8 @@ public class MainActivity extends Activity {
         modelsRow.addView(modelsTexts);
         Button modelsBtn = Ui.button(this, "Open", v -> go("models", "home"));
         modelsBtn.setLayoutParams(Ui.wrapWrap());
+        modelsBtn.setPadding(Ui.dp(this, 22), Ui.dp(this, 8),
+                Ui.dp(this, 22), Ui.dp(this, 8));
         modelsRow.addView(modelsBtn);
         models.addView(modelsRow);
         content.addView(models);
@@ -564,10 +625,24 @@ public class MainActivity extends Activity {
         int pad = Ui.dp(this, 14);
         card.setPadding(pad, pad, pad, pad);
         card.setMinimumHeight(Ui.dp(this, 92));
-        TextView labelView = Ui.text(this, label == null ? "" : label, 12f, true);
+        LinearLayout labelRow = Ui.row(this);
+        View dot = new View(this);
+        GradientDrawable dotBg = new GradientDrawable();
+        dotBg.setShape(GradientDrawable.OVAL);
+        dotBg.setColor(Ui.colors(this).accent);
+        dot.setBackground(dotBg);
+        LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(
+                Ui.dp(this, 8), Ui.dp(this, 8));
+        dotLp.setMargins(0, 0, Ui.dp(this, 8), 0);
+        dot.setLayoutParams(dotLp);
+        labelRow.addView(dot);
+        TextView labelView = Ui.text(this,
+                label == null ? "" : label.toUpperCase(Locale.ROOT), 11.5f, true);
         labelView.setTextColor(Ui.colors(this).muted);
-        labelView.setLetterSpacing(0.04f);
-        card.addView(labelView);
+        labelView.setLetterSpacing(0.08f);
+        labelView.setLayoutParams(Ui.wrapWrap());
+        labelRow.addView(labelView);
+        card.addView(labelRow);
         card.addView(Ui.text(this, value == null ? "—" : value, 16.5f, true));
         if (detail != null && !detail.isEmpty()) {
             card.addView(Ui.mutedText(this, detail, 12.5f));
@@ -587,7 +662,7 @@ public class MainActivity extends Activity {
         int pad = Ui.dp(this, 14);
         card.setPadding(pad, pad, pad, pad);
         card.setMinimumHeight(Ui.dp(this, 92));
-        card.addView(iconView(icon, Ui.colors(this).accent, 24));
+        card.addView(iconBadge(icon, 44));
         TextView v = Ui.text(this, value == null ? "—" : value, 16.5f, true);
         LinearLayout.LayoutParams vlp = Ui.matchWrap();
         vlp.setMargins(0, Ui.dp(this, 8), 0, 0);
@@ -604,13 +679,10 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    /** Icon centred in a quiet accent-tint circle (menu / list leading). */
+    /** Icon centred in a glossy warm circle (menu / list leading). */
     private FrameLayout iconBadge(String icon, int sizeDp) {
         FrameLayout badge = new FrameLayout(this);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(Ui.colors(this).accentSoft);
-        badge.setBackground(bg);
+        badge.setBackground(Ui.circleGloss(this));
         int size = Ui.dp(this, sizeDp);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
         lp.setMargins(0, 0, Ui.dp(this, 14), 0);
@@ -627,6 +699,7 @@ public class MainActivity extends Activity {
     private LinearLayout menuRowIcon(String icon, String title, String subtitle,
                                      View.OnClickListener onClick) {
         LinearLayout r = Ui.row(this);
+        r.setBackground(Ui.pressedRow(this));
         r.setPadding(Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12));
         r.setMinimumHeight(Ui.dp(this, 66));
         r.setClickable(true);
@@ -726,6 +799,15 @@ public class MainActivity extends Activity {
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis-reply");
     }
 
+    /** Centre nav mic: voice command from any screen (reply lands on Home). */
+    private void onCenterMic() {
+        if (!"home".equals(screen)) {
+            backTo = null;
+            show("home");
+        }
+        startListening();
+    }
+
     private void startListening() {
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -781,6 +863,18 @@ public class MainActivity extends Activity {
     private void setListeningUi(boolean on, String status) {
         listening = on;
         if (micStatus != null) micStatus.setText(status);
+        if (navMic != null) {
+            float target = on ? 1.10f : 1f;
+            navMic.animate().scaleX(target).scaleY(target)
+                    .setDuration(220L)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start();
+        }
+        if (navMicLabel != null) {
+            navMicLabel.setText(on ? "Listening" : "Voice");
+            navMicLabel.setTextColor(on ? Ui.colors(this).accent
+                    : Ui.colors(this).muted);
+        }
         if (micOrb != null) {
             // Listening: the orb breathes faster and bigger — state is
             // obvious without any label or colour flip.
@@ -1224,6 +1318,9 @@ public class MainActivity extends Activity {
     private void screenMore() {
         addTitle("More", "Every feature in one place");
         LinearLayout menu = Ui.card(this);
+        menu.addView(menuRowIcon("phone", "Phone", "Device status and management",
+                v -> go("phone", "more")));
+        menu.addView(Ui.divider(this));
         menu.addView(menuRowIcon("models", "Download models", "On-device STT / TTS / SLM — sizes and progress",
                 v -> go("models", "more")));
         menu.addView(Ui.divider(this));
@@ -1826,6 +1923,21 @@ public class MainActivity extends Activity {
         toggleRow(behaviour, "Haptic feedback", "A light vibration on tap", "haptics", true, null);
         behaviour.addView(Ui.divider(this));
         toggleRow(behaviour, "Wake word", "Wake on hearing \u201cJarvis\u201d (uses more battery)", "wake_enabled", false, on -> setWakeService(on));
+        behaviour.addView(Ui.divider(this));
+        toggleRow(behaviour, "Overlay orb", "Wake word shows the floating orb over other apps (needs Draw over other apps)", OrbOverlayService.KEY_ENABLED, true, on -> {
+            if (on && !OrbOverlayService.canShow(this)) {
+                toast("Allow Draw over other apps for the orb");
+                openOverlayPermission();
+            }
+        });
+        sliderRow(behaviour, "Orb auto-hide", OrbOverlayService.KEY_AUTOHIDE_SEC, 4, 60, 12, "s");
+        behaviour.addView(Ui.ghostButton(this, "Test overlay orb", v -> {
+            if (OrbOverlayService.show(this)) toast("Orb is up — say a command");
+            else {
+                toast("Allow Draw over other apps first");
+                openOverlayPermission();
+            }
+        }));
         content.addView(behaviour);
 
         content.addView(Ui.section(this, "Ringtone"));
@@ -1871,6 +1983,16 @@ public class MainActivity extends Activity {
         Store.put(this, "theme", value);
         toast("Theme: " + themeName(value));
         recreate();
+    }
+
+    private void openOverlayPermission() {
+        try {
+            Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+        } catch (Throwable e) {
+            toast("Open Settings > Draw over other apps for Jarvis");
+        }
     }
 
     private void setWakeService(boolean on) {

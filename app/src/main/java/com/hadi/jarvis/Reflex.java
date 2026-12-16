@@ -50,6 +50,16 @@ public final class Reflex {
     // Entry point
     // =========================================================================
     public static void handle(final Activity a, String rawInput, final Cb cb) {
+        execute(a, rawInput, cb);
+    }
+
+    /**
+     * Same command engine as handle(...), callable from any Context —
+     * the overlay orb service (no Activity) runs commands through here.
+     * Replies may arrive on any thread and more than once when a
+     * question escalates to Muse (interim line, then the answer).
+     */
+    public static void execute(final Context a, String rawInput, final Cb cb) {
         if (cb == null) return;
         final String input = rawInput == null ? "" : rawInput.trim();
         if (a == null || input.isEmpty()) {
@@ -104,7 +114,7 @@ public final class Reflex {
     }
 
     /** @return true if handled locally. */
-    private static boolean dispatch(Activity a, String input, String q, Cb cb) {
+    private static boolean dispatch(Context a, String input, String q, Cb cb) {
         // Routine engine first: briefing/review/qaza, protected-rule
         // cancellations and reminder cancel must not be swallowed by
         // small talk or the prayer-time branch ("azan off" is not a
@@ -768,7 +778,7 @@ public final class Reflex {
     }
 
     /** Bare-name variant: alias or exact label/package match only. */
-    private static String openAppExact(Activity a, String query) {
+    private static String openAppExact(Context a, String query) {
         String key = query.trim().toLowerCase(Locale.US)
                 .replaceAll("[.!?।]+$", "").trim();
         if (ALIASES.containsKey(key) || key.contains(".")) {
@@ -794,7 +804,7 @@ public final class Reflex {
     }
 
     /** @return reply text if launched, null if no such app. */
-    private static String openApp(Activity a, String query) {
+    private static String openApp(Context a, String query) {
         String key = query.trim().toLowerCase(Locale.US)
                 .replaceAll("[.!?।]+$", "").trim();
         if (key.isEmpty()) return null;
@@ -803,7 +813,8 @@ public final class Reflex {
         if (key.equals("camera") || key.equals("ক্যামেরা")) {
             try {
                 a.startActivity(new Intent(
-                        android.provider.MediaStore.ACTION_IMAGE_CAPTURE));
+                        android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 return "Camera খুললাম।";
             } catch (Exception e) {
                 return "Camera খোলা যায়নি।";
@@ -811,7 +822,8 @@ public final class Reflex {
         }
         if (key.equals("settings") || key.equals("সেটিংস")) {
             try {
-                a.startActivity(new Intent(Settings.ACTION_SETTINGS));
+                a.startActivity(new Intent(Settings.ACTION_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 return "Settings খুললাম।";
             } catch (Exception e) {
                 return "Settings খোলা যায়নি।";
@@ -899,7 +911,7 @@ public final class Reflex {
         return 0;
     }
 
-    private static boolean launchPackage(Activity a, String pkg) {
+    private static boolean launchPackage(Context a, String pkg) {
         try {
             Intent i = a.getPackageManager().getLaunchIntentForPackage(pkg);
             if (i == null) return false;
@@ -925,7 +937,7 @@ public final class Reflex {
     // =========================================================================
     // Torch
     // =========================================================================
-    private static String setTorch(Activity a, boolean on) {
+    private static String setTorch(Context a, boolean on) {
         if (Build.VERSION.SDK_INT < 23) {
             return "এই Android version-এ torch control করা যায় না।";
         }
@@ -954,7 +966,7 @@ public final class Reflex {
     // =========================================================================
     // Reminder parsing
     // =========================================================================
-    private static String makeReminder(Activity a, String input, String q) {
+    private static String makeReminder(Context a, String input, String q) {
         Integer mins = parseMinutes(q);
         if (mins == null || mins <= 0) {
             return "কত মিনিট পরে মনে করিয়ে দেবো, Hadi? "+ "যেমন: \"remind me in 10 minutes to drink water\"।";
@@ -1017,7 +1029,7 @@ public final class Reflex {
     // =========================================================================
     // Call a contact
     // =========================================================================
-    private static String callContact(Activity a, String input, String q) {
+    private static String callContact(Context a, String input, String q) {
         String name = input.trim();
         name = name.replaceAll("(?i)^call\\s+", "")
                 .replaceAll("(?i)^phone\\s+", "")
@@ -1086,13 +1098,14 @@ public final class Reflex {
         return dial(a, bestNumber, bestName);
     }
 
-    private static String dial(Activity a, String number, String who) {
+    private static String dial(Context a, String number, String who) {
         boolean canCall = a.checkSelfPermission(Manifest.permission.CALL_PHONE)
                 == PackageManager.PERMISSION_GRANTED;
         try {
             Intent i = new Intent(canCall ? Intent.ACTION_CALL
                     : Intent.ACTION_DIAL,
                     Uri.parse("tel:" + Uri.encode(number)));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             a.startActivity(i);
             return canCall ? who + "-কে call করছি… ": who + "-এর নম্বর dialer-এ তুলে দিলাম — "+ "call button চাপলেই যাবে। "+ "(সরাসরি call চাইলে Phone permission দাও।)";
         } catch (Exception e) {
@@ -1123,7 +1136,7 @@ public final class Reflex {
     }
 
     /** Briefing/review/qaza/exception + protected cancellations. */
-    private static boolean routineCommand(Activity a, String input,
+    private static boolean routineCommand(Context a, String input,
                                           String q, Cb cb) {
         String s = stripLeadingAddress(q);
         if (s == null) s = q;
@@ -1224,7 +1237,7 @@ public final class Reflex {
     }
 
     /** Exception active (or protection off): actually cancel, and log. */
-    private static String applyRoutineCancel(Activity a, String scope) {
+    private static String applyRoutineCancel(Context a, String scope) {
         Schedule.protectedLog(a, "Routine cancel applied (exception/off): "
                 + scope);
         if ("study".equals(scope) || "all".equals(scope)) {
@@ -1244,7 +1257,7 @@ public final class Reflex {
                 + "আবার আগের মতো চলবে।";
     }
 
-    private static String cancelReminder(Activity a, String input, String s) {
+    private static String cancelReminder(Context a, String input, String s) {
         java.util.List<Schedule.Item> items = Schedule.items(a);
         long now = System.currentTimeMillis();
         Schedule.Item match = null;
@@ -1482,7 +1495,7 @@ public final class Reflex {
         return sb.toString();
     }
 
-    private static String storageAnswer(Activity a) {
+    private static String storageAnswer(Context a) {
         for (String line : DeviceInfo.summary(a).split("\n")) {
             if (line.contains("Storage")) return line.trim()
                     + "\nবিস্তারিত চাইলে \"organizer\" বলো।";

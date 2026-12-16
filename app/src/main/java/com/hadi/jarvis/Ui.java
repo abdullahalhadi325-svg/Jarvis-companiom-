@@ -5,12 +5,17 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Outline;
+import android.graphics.PixelFormat;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.text.InputType;
@@ -30,14 +35,18 @@ import android.widget.TextView;
 import java.util.Locale;
 
 /**
- * Jarvis design system v28. Pure framework Android, no AndroidX, no WebView,
+ * Jarvis design system v29. Pure framework Android, no AndroidX, no WebView,
  * API 29 safe. English UI.
  *
- * Dark premium: near-black #050505 background, flat #141414 cards with a
- * hairline stroke and clean 20dp corners, generous spacing, and exactly ONE
- * accent - warm orange #FF5A1F - reserved for the primary action, the orb,
- * icons, selection, on-state chips and focus. Everything else stays neutral.
- * The light theme is the same system on clean white, same single accent.
+ * Warm dark brown-black, from Hadi's references: background gradient
+ * #120603 (top) -> #1E0A04 (mid) -> #0A0302 (bottom); glossy cards with a
+ * subtle vertical gradient #2A1208 -> #170905, a hairline warm stroke
+ * #3D1E10 and a soft top highlight; exactly ONE accent - warm orange
+ * #FF5A1F - for the primary pill action, the orb, the raised centre mic
+ * button, icons, selection, on-state chips and focus. Buttons are pills
+ * (999 radius): primary orange gradient, ghost warm outline. The bottom
+ * nav is a floating pill bar with a raised circular accent mic in the
+ * centre. The light theme is the same system in warm cream, same accent.
  *
  * Icons are real vectors drawn with Canvas/Path ({@link IconView}); there are
  * no emoji or text glyphs anywhere in this kit. The hero visual is
@@ -71,6 +80,10 @@ public final class Ui {
     public static final class Colors {
         public final boolean dark;
         public final int bgTop, bgMid, bgBottom, surface, surfaceStrong, stroke;
+        /** Glossy card gradient stops + top-highlight colour. */
+        public final int surfaceTop, surfaceBottom, highlight;
+        /** Primary pill gradient stops (accent sits between them). */
+        public final int accentTop, accentBottom;
         public final int text, muted, faint, accent, accent2, onAccent;
         public final int success, warning, danger, inputFill, navFill;
         /** Primary button: solid accent, white label, calm in both themes. */
@@ -81,18 +94,24 @@ public final class Ui {
         Colors(Context c) {
             dark = isDark(c);
             if (dark) {
-                bgTop = 0xFF050505; bgMid = 0xFF050505; bgBottom = 0xFF050505;
-                surface = 0xFF141414; surfaceStrong = 0xFF1C1C1C; stroke = 0xFF262626;
-                text = 0xFFFAFAFA; muted = 0xFFA3A3A3; faint = 0xFF6E6E6E;
-                inputFill = 0xFF101010; navFill = 0xFF0D0D0D;
-                accentSoft = 0xFF2B1409;
+                // v29 reference palette, exact.
+                bgTop = 0xFF120603; bgMid = 0xFF1E0A04; bgBottom = 0xFF0A0302;
+                surfaceTop = 0xFF2A1208; surfaceBottom = 0xFF170905;
+                surface = 0xFF211006; surfaceStrong = 0xFF341709;
+                stroke = 0xFF3D1E10; highlight = 0xFFFFD9C4;
+                text = 0xFFFFF7EF; muted = 0xFFC9A68F; faint = 0xFF93735E;
+                inputFill = 0xFF180A04; navFill = 0xFF1C0C05;
+                accentSoft = 0xFF3D1B0A;
             } else {
-                bgTop = 0xFFFAFAFA; bgMid = 0xFFFAFAFA; bgBottom = 0xFFFAFAFA;
-                surface = 0xFFFFFFFF; surfaceStrong = 0xFFF5F5F5; stroke = 0xFFE7E7E7;
-                text = 0xFF111111; muted = 0xFF5C5C5C; faint = 0xFF9A9A9A;
-                inputFill = 0xFFF5F5F5; navFill = 0xFFFFFFFF;
-                accentSoft = 0xFFFFF0E8;
+                bgTop = 0xFFFFF8F2; bgMid = 0xFFFFEFE3; bgBottom = 0xFFFFF3E8;
+                surfaceTop = 0xFFFFFFFF; surfaceBottom = 0xFFFFF1E6;
+                surface = 0xFFFFFFFF; surfaceStrong = 0xFFFFE9DA;
+                stroke = 0xFFF0D9C8; highlight = 0xFFFFFFFF;
+                text = 0xFF2A1408; muted = 0xFF7A5A48; faint = 0xFFA98A76;
+                inputFill = 0xFFFFF1E6; navFill = 0xFFFFFFFF;
+                accentSoft = 0xFFFFE7D9;
             }
+            accentTop = 0xFFFF7A2E; accentBottom = 0xFFF94E12;
             accent = ACCENT; accent2 = ACCENT; onAccent = ON_ACCENT;
             primaryFill = ACCENT; primaryText = ON_ACCENT;
             success = SUCCESS; warning = WARNING; danger = DANGER;
@@ -152,35 +171,166 @@ public final class Ui {
     }
 
     // ---- Backgrounds -------------------------------------------------------
-    /** Flat full-screen background - one calm near-black (or off-white). */
+    /**
+     * Full-screen warm background gradient, top -> mid -> bottom
+     * (#120603 -> #1E0A04 -> #0A0302 in dark). Three-stop constructor is
+     * API 16+, so this is safe on minSdk 26 / target 29.
+     */
     public static GradientDrawable background(Context c) {
-        GradientDrawable g = new GradientDrawable();
+        Colors col = colors(c);
+        GradientDrawable g = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{col.bgTop, col.bgMid, col.bgBottom});
         g.setShape(GradientDrawable.RECTANGLE);
-        g.setColor(colors(c).bgTop);
         return g;
     }
 
-    /** Flat card surface with a hairline stroke (no gradient, no glass). */
-    public static GradientDrawable glass(Context c, int radiusDp) {
+    /**
+     * Glossy card surface: subtle vertical gradient #2A1208 -> #170905,
+     * hairline warm stroke #3D1E10, soft highlight along the top edge.
+     */
+    public static Drawable glass(Context c, int radiusDp) {
         Colors col = colors(c);
-        return shape(c, col.surface, radiusDp, col.stroke);
+        return new GlossyDrawable(c, col.surfaceTop, col.surfaceBottom,
+                col.stroke, col.highlight, radiusDp);
+    }
+
+    /** Alias reading as the v29 glossy surface. */
+    public static Drawable glossy(Context c, int radiusDp) {
+        return glass(c, radiusDp);
+    }
+
+    /** Glossy warm circle (avatar / icon-badge backing). */
+    public static Drawable circleGloss(Context c) {
+        Colors col = colors(c);
+        return new GlossyDrawable(c, col.accentSoft, col.surfaceBottom,
+                col.stroke, col.highlight, 999);
     }
 
     public static GradientDrawable pill(Context c, int fill) {
         return shape(c, fill, 999, 0);
     }
 
-    public static GradientDrawable accentPill(Context c) {
-        return pill(c, colors(c).accent);
+    /** Primary pill fill: orange gradient through the #FF5A1F accent. */
+    public static Drawable accentPill(Context c) {
+        Colors col = colors(c);
+        return gradientShape(c,
+                new int[]{col.accentTop, col.accent, col.accentBottom},
+                999, blend(col.accent, Color.WHITE, 0.18f));
     }
 
     public static GradientDrawable solid(Context c, int fill, int radiusDp) {
         return shape(c, fill, radiusDp, 0);
     }
 
-    public static GradientDrawable outline(Context c, int radiusDp) {
-        Colors col = colors(c);
-        return shape(c, col.surface, radiusDp, col.stroke);
+    /** Ghost surface: glossy warm fill inside a warm hairline outline. */
+    public static Drawable outline(Context c, int radiusDp) {
+        return glass(c, radiusDp);
+    }
+
+    /** Vertical-gradient rounded shape with an optional hairline stroke. */
+    private static GradientDrawable gradientShape(Context c, int[] stops,
+                                                  int radiusDp, int strokeColor) {
+        GradientDrawable g = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM, stops);
+        g.setShape(GradientDrawable.RECTANGLE);
+        g.setCornerRadius(dp(c, radiusDp));
+        if (strokeColor != 0) g.setStroke(Math.max(1, dp(c, 1)), strokeColor);
+        return g;
+    }
+
+    /**
+     * Glossy surface drawable: vertical gradient fill, hairline stroke and
+     * a fading highlight line just inside the top edge (the reference
+     * cards' sheen). Pure Canvas; provides a rounded outline so elevation
+     * shadows follow the corners.
+     */
+    private static final class GlossyDrawable extends Drawable {
+        private final int top, bottom, strokeColor, highlightColor;
+        private final float radiusPx, strokePx, highlightInsetPx;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF rect = new RectF();
+        private int alpha = 255;
+
+        GlossyDrawable(Context c, int top, int bottom, int strokeColor,
+                       int highlightColor, int radiusDp) {
+            this.top = top;
+            this.bottom = bottom;
+            this.strokeColor = strokeColor;
+            this.highlightColor = highlightColor;
+            this.radiusPx = dp(c, radiusDp);
+            this.strokePx = Math.max(1f, dp(c, 1));
+            this.highlightInsetPx = dp(c, 2);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            android.graphics.Rect b = getBounds();
+            if (b.width() <= 0 || b.height() <= 0) return;
+            float r = Math.min(radiusPx, Math.min(b.width(), b.height()) / 2f);
+            float inset = strokePx / 2f;
+            rect.set(b.left + inset, b.top + inset,
+                    b.right - inset, b.bottom - inset);
+
+            // Vertical glossy gradient.
+            paint.setStyle(Paint.Style.FILL);
+            paint.setAlpha(alpha);
+            paint.setShader(new LinearGradient(0f, b.top, 0f, b.bottom,
+                    top, bottom, Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(rect, r, r, paint);
+            paint.setShader(null);
+
+            // Hairline warm stroke.
+            if (strokeColor != 0) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(strokePx);
+                paint.setColor(strokeColor);
+                paint.setAlpha(alpha);
+                canvas.drawRoundRect(rect, r, r, paint);
+            }
+
+            // Top highlight: fading line inside the top edge.
+            float y = b.top + strokePx + highlightInsetPx;
+            float x0 = b.left + Math.max(r * 0.55f, highlightInsetPx * 2f);
+            float x1 = b.right - Math.max(r * 0.55f, highlightInsetPx * 2f);
+            if (x1 > x0 && y < b.bottom - highlightInsetPx) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setStrokeWidth(Math.max(1f, strokePx));
+                paint.setShader(new LinearGradient(x0, y, x1, y,
+                        new int[]{withAlpha(highlightColor, 0),
+                                withAlpha(highlightColor, 110),
+                                withAlpha(highlightColor, 0)},
+                        new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+                paint.setAlpha(alpha);
+                canvas.drawLine(x0, y, x1, y, paint);
+                paint.setShader(null);
+                paint.setStrokeCap(Paint.Cap.BUTT);
+            }
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            this.alpha = alpha;
+            invalidateSelf();
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter colorFilter) {
+            paint.setColorFilter(colorFilter);
+            invalidateSelf();
+        }
+
+        @Override
+        public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+
+        @Override
+        public void getOutline(Outline outline) {
+            android.graphics.Rect b = getBounds();
+            float r = Math.min(radiusPx,
+                    Math.min(b.width(), b.height()) / 2f);
+            outline.setRoundRect(b, r);
+        }
     }
 
     private static GradientDrawable shape(Context c, int fill, int radiusDp, int strokeColor) {
@@ -249,14 +399,14 @@ public final class Ui {
     }
 
     // ---- Building blocks ---------------------------------------------------
-    /** Flat card: 20dp corners, hairline stroke, comfortable 20dp padding. */
+    /** Glossy card: 24dp corners, gradient + hairline stroke + top highlight. */
     public static LinearLayout card(Context c) {
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(glass(c, 20));
+        card.setBackground(glass(c, 24));
         int p = dp(c, 20);
         card.setPadding(p, p, p, p);
-        card.setElevation(0);
+        card.setElevation(dp(c, 4));
         LinearLayout.LayoutParams lp = matchWrap();
         lp.setMargins(0, 0, 0, dp(c, 14));
         card.setLayoutParams(lp);
@@ -314,15 +464,50 @@ public final class Ui {
         t.setTextColor(col.accent);
         t.setGravity(Gravity.CENTER);
         t.setSingleLine(true);
-        GradientDrawable g = new GradientDrawable();
+        GradientDrawable g = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{col.accentSoft, col.surfaceBottom});
         g.setShape(GradientDrawable.OVAL);
-        g.setColor(col.accentSoft);
+        g.setStroke(Math.max(1, dp(c, 1)), col.stroke);
         t.setBackground(g);
         int size = dp(c, 42);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
         lp.setMargins(0, 0, dp(c, 14), 0);
         t.setLayoutParams(lp);
         return t;
+    }
+
+    /**
+     * Avatar circle with a status dot at its bottom-end corner (accent by
+     * default; pass {@link #SUCCESS} for online, muted for away). The dot
+     * is ringed in the background colour so it reads as cut into the circle.
+     */
+    public static FrameLayout avatarWithStatus(Context c, String name) {
+        return avatarWithStatus(c, name, colors(c).accent);
+    }
+
+    public static FrameLayout avatarWithStatus(Context c, String name,
+                                               int statusColor) {
+        FrameLayout wrap = new FrameLayout(c);
+        int size = dp(c, 46);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+        lp.setMargins(0, 0, dp(c, 14), 0);
+        wrap.setLayoutParams(lp);
+        TextView av = avatar(c, name);
+        av.setLayoutParams(new FrameLayout.LayoutParams(
+                dp(c, 42), dp(c, 42), Gravity.TOP | Gravity.START));
+        wrap.addView(av);
+        View dot = new View(c);
+        GradientDrawable dg = new GradientDrawable();
+        dg.setShape(GradientDrawable.OVAL);
+        dg.setColor(statusColor);
+        dg.setStroke(Math.max(1, dp(c, 2)), colors(c).bgBottom);
+        dot.setBackground(dg);
+        int dotSize = dp(c, 13);
+        dot.setLayoutParams(new FrameLayout.LayoutParams(
+                dotSize, dotSize, Gravity.BOTTOM | Gravity.END));
+        wrap.addView(dot);
+        return wrap;
     }
 
     private static String initialOf(String s) {
@@ -339,24 +524,37 @@ public final class Ui {
     }
 
     /**
-     * Primary button: solid warm orange, white label, 16dp corners, normal
-     * size (50dp tall, 15sp medium). The one large accent-filled surface.
+     * Primary button: pill (999 radius), orange gradient through #FF5A1F,
+     * white label, normal size (50dp tall, 15sp medium).
      */
     public static Button button(Context c, String label, View.OnClickListener onClick) {
         Colors col = colors(c);
         Button b = baseButton(c, label);
-        b.setBackground(pressed(c, col.primaryFill,
-                blend(col.primaryFill, Color.BLACK, 0.16f), 16, 0));
+        Drawable normal = gradientShape(c,
+                new int[]{col.accentTop, col.accent, col.accentBottom}, 999,
+                blend(col.accent, Color.WHITE, 0.18f));
+        Drawable pressedFill = gradientShape(c,
+                new int[]{blend(col.accentTop, Color.BLACK, 0.14f),
+                        blend(col.accent, Color.BLACK, 0.14f),
+                        blend(col.accentBottom, Color.BLACK, 0.14f)}, 999,
+                blend(col.accent, Color.BLACK, 0.10f));
+        b.setBackground(pressed(normal, pressedFill));
         b.setTextColor(col.primaryText);
+        b.setElevation(dp(c, 4));
         b.setOnClickListener(onClick);
         return b;
     }
 
-    /** Quiet secondary button: transparent, hairline stroke, neutral label. */
+    /** Ghost button: pill, glossy warm fill, warm outline, warm-white label. */
     public static Button ghostButton(Context c, String label, View.OnClickListener onClick) {
         Colors col = colors(c);
         Button b = baseButton(c, label);
-        b.setBackground(pressed(c, Color.TRANSPARENT, col.inputFill, 16, col.stroke));
+        int warmOutline = blend(col.stroke, col.accent, 0.28f);
+        Drawable normal = new GlossyDrawable(c, col.surfaceTop,
+                col.surfaceBottom, warmOutline, col.highlight, 999);
+        Drawable pressedFill = new GlossyDrawable(c, col.accentSoft,
+                col.surfaceBottom, warmOutline, col.highlight, 999);
+        b.setBackground(pressed(normal, pressedFill));
         b.setTextColor(col.text);
         b.setOnClickListener(onClick);
         return b;
@@ -385,11 +583,22 @@ public final class Ui {
     /** Normal + pressed fills, same shape and stroke. */
     private static StateListDrawable pressed(Context c, int fill, int pressedFill,
                                              int radiusDp, int strokeColor) {
-        StateListDrawable s = new StateListDrawable();
-        s.addState(new int[]{android.R.attr.state_pressed},
+        return pressed(shape(c, fill, radiusDp, strokeColor),
                 shape(c, pressedFill, radiusDp, strokeColor));
-        s.addState(new int[]{}, shape(c, fill, radiusDp, strokeColor));
+    }
+
+    /** Normal + pressed drawables (gradient / glossy variants). */
+    private static StateListDrawable pressed(Drawable normal, Drawable pressedFill) {
+        StateListDrawable s = new StateListDrawable();
+        s.addState(new int[]{android.R.attr.state_pressed}, pressedFill);
+        s.addState(new int[]{}, normal);
         return s;
+    }
+
+    /** List/menu row background: clear at rest, warm tint while pressed. */
+    public static Drawable pressedRow(Context c) {
+        return pressed(shape(c, Color.TRANSPARENT, 20, 0),
+                shape(c, colors(c).accentSoft, 20, 0));
     }
 
     private static int blend(int from, int to, float f) {
@@ -417,8 +626,11 @@ public final class Ui {
         e.setPadding(p, dp(c, 13), p, dp(c, 13));
         StateListDrawable bg = new StateListDrawable();
         bg.addState(new int[]{android.R.attr.state_focused},
-                shape(c, col.inputFill, 16, col.accent));
-        bg.addState(new int[]{}, shape(c, col.inputFill, 16, col.stroke));
+                new GlossyDrawable(c, col.surfaceBottom, col.inputFill,
+                        col.accent, col.highlight, 24));
+        bg.addState(new int[]{},
+                new GlossyDrawable(c, col.surfaceBottom, col.inputFill,
+                        col.stroke, col.highlight, 24));
         e.setBackground(bg);
         LinearLayout.LayoutParams lp = matchWrap();
         lp.setMargins(0, dp(c, 5), 0, dp(c, 5));
@@ -436,8 +648,11 @@ public final class Ui {
         t.setGravity(Gravity.CENTER);
         t.setTextColor(on ? col.onAccent : col.muted);
         t.setSingleLine(true);
-        t.setBackground(on ? shape(c, col.accent, 999, 0)
-                           : shape(c, Color.TRANSPARENT, 999, col.stroke));
+        t.setBackground(on ? accentPill(c)
+                           : new GlossyDrawable(c, col.surfaceTop,
+                                   col.surfaceBottom,
+                                   blend(col.stroke, col.accent, 0.28f),
+                                   col.highlight, 999));
         t.setPadding(dp(c, 12), dp(c, 6), dp(c, 12), dp(c, 6));
         t.setLayoutParams(wrapWrap());
         return t;
@@ -464,7 +679,7 @@ public final class Ui {
                                        String subtitle, View.OnClickListener onClick) {
         Colors col = colors(c);
         LinearLayout r = row(c);
-        r.setBackground(pressed(c, Color.TRANSPARENT, col.inputFill, 16, 0));
+        r.setBackground(pressedRow(c));
         LinearLayout.LayoutParams rlp = matchWrap();
         rlp.setMargins(0, dp(c, 2), 0, dp(c, 2));
         r.setLayoutParams(rlp);
@@ -498,11 +713,11 @@ public final class Ui {
         return r;
     }
 
-    /** 42dp rounded warm tile holding a centred 22dp accent icon. */
+    /** 44dp glossy warm circle holding a centred 22dp accent icon. */
     public static FrameLayout iconTile(Context c, String type) {
         FrameLayout tile = new FrameLayout(c);
-        tile.setBackground(shape(c, colors(c).accentSoft, 14, 0));
-        int size = dp(c, 42);
+        tile.setBackground(circleGloss(c));
+        int size = dp(c, 44);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
         lp.setMargins(0, 0, dp(c, 14), 0);
         tile.setLayoutParams(lp);
@@ -545,10 +760,56 @@ public final class Ui {
         return IconView.MORE;
     }
 
-    /** Applies the flat surface look to any view (nav bar, header). */
+    /** Applies the glossy surface look to any view (nav bar, header). */
     public static void glassify(Context c, View v, int radiusDp) {
         v.setBackground(glass(c, radiusDp));
-        v.setElevation(0);
+        v.setElevation(dp(c, 8));
+    }
+
+    // ---- Bottom navigation ---------------------------------------------------
+    /**
+     * Floating pill nav bar: glossy warm gradient, hairline stroke, top
+     * highlight, fully rounded ends, lifted on a soft shadow. Callers add
+     * tab items and a centre spacer; the raised mic button overlays the
+     * spacer (see {@link #centerMicButton}).
+     */
+    public static LinearLayout navBar(Context c) {
+        LinearLayout nav = row(c);
+        nav.setBackground(glass(c, 999));
+        nav.setElevation(dp(c, 10));
+        nav.setPadding(dp(c, 8), dp(c, 6), dp(c, 8), dp(c, 6));
+        nav.setMinimumHeight(dp(c, 64));
+        return nav;
+    }
+
+    /**
+     * Raised centre mic/orb button for the nav pill: circular orange
+     * gradient, white mic icon, ringed in the background colour so it
+     * reads as cut into the bar. Tap = voice command (caller's listener).
+     */
+    public static FrameLayout centerMicButton(Context c,
+                                              View.OnClickListener onClick) {
+        Colors col = colors(c);
+        FrameLayout btn = new FrameLayout(c);
+        GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{col.accentTop, col.accent, col.accentBottom});
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setStroke(Math.max(1, dp(c, 3)), col.bgBottom);
+        btn.setBackground(bg);
+        btn.setElevation(dp(c, 10));
+        btn.setClickable(true);
+        btn.setFocusable(true);
+        btn.setContentDescription("Voice command");
+        int size = dp(c, 62);
+        btn.setLayoutParams(new FrameLayout.LayoutParams(size, size));
+        IconView mic = icon(c, IconView.MIC, 28, Color.WHITE);
+        mic.setLayoutParams(new FrameLayout.LayoutParams(
+                dp(c, 28), dp(c, 28), Gravity.CENTER));
+        btn.addView(mic);
+        btn.setOnClickListener(onClick);
+        pressScale(btn);
+        return btn;
     }
 
     public static int withAlpha(int color, int alpha) {
@@ -568,13 +829,26 @@ public final class Ui {
         return b;
     }
 
-    /** Stat card: quiet uppercase label, clear value, muted detail. */
+    /** Stat card: accent dot + uppercase label, clear value, muted detail. */
     public static LinearLayout statCard(Context c, String label, String value, String detail) {
         LinearLayout card = card(c);
+        LinearLayout head = row(c);
+        View dot = new View(c);
+        GradientDrawable dg = new GradientDrawable();
+        dg.setShape(GradientDrawable.OVAL);
+        dg.setColor(colors(c).accent);
+        dot.setBackground(dg);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                dp(c, 8), dp(c, 8));
+        dlp.setMargins(0, 0, dp(c, 8), 0);
+        dot.setLayoutParams(dlp);
+        head.addView(dot);
         TextView l = text(c, label == null ? "" : label.toUpperCase(Locale.ROOT), 11.5f, true);
         l.setTextColor(colors(c).muted);
         l.setLetterSpacing(0.08f);
-        card.addView(l);
+        l.setLayoutParams(wrapWrap());
+        head.addView(l);
+        card.addView(head);
         TextView v = text(c, value == null ? "-" : value, 22f, true);
         LinearLayout.LayoutParams vlp = matchWrap();
         vlp.setMargins(0, dp(c, 6), 0, 0);
@@ -605,13 +879,24 @@ public final class Ui {
     }
 
     /**
-     * List row card: avatar initial + title + subtitle. Callers append their
-     * action buttons below, inside the same card.
+     * List row card: avatar circle with status dot + title + subtitle.
+     * Callers append their action buttons below, inside the same card.
      */
     public static LinearLayout listCard(Context c, String title, String subtitle) {
+        return listCard(c, title, subtitle, null, true);
+    }
+
+    /**
+     * List row card with an explicit status: dot colour (online = success
+     * green, otherwise muted) plus an optional status chip at the end.
+     */
+    public static LinearLayout listCard(Context c, String title, String subtitle,
+                                        String status, boolean online) {
         LinearLayout card = card(c);
         LinearLayout head = row(c);
-        head.addView(avatar(c, title));
+        head.addView(avatarWithStatus(c, title,
+                status == null ? colors(c).accent
+                        : online ? SUCCESS : colors(c).faint));
         LinearLayout texts = new LinearLayout(c);
         texts.setOrientation(LinearLayout.VERTICAL);
         texts.setLayoutParams(weight(1f));
@@ -624,6 +909,9 @@ public final class Ui {
             texts.addView(sub);
         }
         head.addView(texts);
+        if (status != null && !status.isEmpty()) {
+            head.addView(chip(c, status, online));
+        }
         card.addView(head);
         return card;
     }

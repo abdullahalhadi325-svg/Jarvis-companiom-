@@ -23,8 +23,11 @@ import java.util.Locale;
 
 /**
  * "Jarvis" wake-word foreground service. Loops SpeechRecognizer; when it
- * hears jarvis / জার্ভিস it launches the app, bumps the notification and
- * answers out loud. Start/stop via the static helpers.
+ * hears jarvis / জার্ভিস it shows the floating orb overlay
+ * (OrbOverlayService, when enabled + permitted) and pauses its own
+ * recognizer while the orb listens; otherwise it launches the app,
+ * bumps the notification and answers out loud. Start/stop via the
+ * static helpers.
  *
  * Honest limits: this uses the system recognizer in a loop (no always-on
  * DSP), so it costs battery and needs the mic permission + a recognizer
@@ -123,6 +126,12 @@ public final class WakeService extends Service {
 
     private void startListening() {
         if (destroyed || listening) return;
+        if (OrbOverlayService.isShowing()) {
+            // The orb owns the mic while it is up; keep deferring and
+            // resume the wake loop once it auto-hides / is dismissed.
+            scheduleRestart(1200L);
+            return;
+        }
         try {
             if (recognizer == null) {
                 recognizer = SpeechRecognizer.createSpeechRecognizer(this);
@@ -226,6 +235,22 @@ public final class WakeService extends Service {
         lastLaunchAt = now;
         Store.history(this, "Wake word heard");
         notifyText("Heard you, Hadi — I'm here.");
+        // Overlay orb first (v29): slides in over the current app and
+        // listens for the command. No spoken greeting on this path —
+        // TTS would echo into the orb's recognizer; the deck greets.
+        boolean orbShown = Store.b(this, OrbOverlayService.KEY_ENABLED, true)
+                && OrbOverlayService.show(this);
+        if (orbShown) {
+            // Free the mic for the orb; startListening() defers while
+            // the orb is showing and resumes the loop after it hides.
+            listening = false;
+            if (recognizer != null) {
+                try { recognizer.cancel(); } catch (Exception ignored) {}
+            }
+            scheduleRestart(1200L);
+            return;
+        }
+        // Orb off or no "Draw over other apps" permission: old behaviour.
         Reflex.speak(this, "Yes Hadi, বলো।");
         launchApp();
     }

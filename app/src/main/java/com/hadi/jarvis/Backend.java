@@ -167,16 +167,18 @@ public final class Backend{
   for(String line:raw.split("\n")){
    if(line.trim().isEmpty())continue;
    try{postReport(c,line);}catch(Throwable e){queueReport(c,line);}}}
- public static void escalate(Activity a,String text,Reflex.Cb cb){
+ // Context (not Activity) so the overlay orb service can escalate too;
+ // replies are posted to the main thread either way.
+ public static void escalate(final Context a,String text,final Reflex.Cb cb){
   if(!paired(a)){cb.reply("Boss, Muse pairing করা নেই। Settings > Muse pairing-এ token paste করো, তাহলে বড় প্রশ্নের answer আসবে।");return;}
   new Thread(()->{try{
    JSONObject b=new JSONObject();b.put("text",text);b.put("context","jarvis-native");
    String s=req(a,"POST","/device/escalations",b.toString());JSONObject o=new JSONObject(s);String id=o.optString("id");
-   a.runOnUiThread(()->cb.reply("আচ্ছা boss, Muse-কে পাঠিয়েছি — answer এলে বলছি…"));
+   new android.os.Handler(android.os.Looper.getMainLooper()).post(()->cb.reply("আচ্ছা boss, Muse-কে পাঠিয়েছি — answer এলে বলছি…"));
    for(int i=0;i<36;i++){Thread.sleep(5000);String r=req(a,"GET","/device/escalations/"+id,null);JSONObject ro=new JSONObject(r);
-    String ans=ro.optString("answer_text");if(ans!=null&&!ans.isEmpty()&&!"null".equals(ans)){String f=Reflex.stripEmoji(ans);a.runOnUiThread(()->cb.reply(f));return;}}
-   a.runOnUiThread(()->cb.reply("Muse এখনো answer দেয়নি boss, একটু পরে আবার বলো।"));
-  }catch(Throwable e){a.runOnUiThread(()->cb.reply("Muse connect হলো না: "+e.getMessage()));}}).start();}
+    String ans=ro.optString("answer_text");if(ans!=null&&!ans.isEmpty()&&!"null".equals(ans)){String f=Reflex.stripEmoji(ans);new android.os.Handler(android.os.Looper.getMainLooper()).post(()->cb.reply(f));return;}}
+   new android.os.Handler(android.os.Looper.getMainLooper()).post(()->cb.reply("Muse এখনো answer দেয়নি boss, একটু পরে আবার বলো।"));
+  }catch(Throwable e){new android.os.Handler(android.os.Looper.getMainLooper()).post(()->cb.reply("Muse connect হলো না: "+e.getMessage()));}}).start();}
 
  private static String resolvePackage(Context a,String q){
   if(q==null||q.trim().isEmpty())return null;q=q.trim().toLowerCase();
