@@ -69,11 +69,10 @@ async function authenticate(req: Request): Promise<Role | null> {
   const key = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
   if (!key) return null;
   const hash = await sha256Hex(key);
-  const { data } = await db(
-    `api_keys?key_hash=eq.${hash}&revoked_at=is.null&select=role&limit=1`,
-  );
-  const rows = data as Array<{ role: Role }> | null;
-  return rows?.[0]?.role ?? null;
+  const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? (() => { try { return JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}").default ?? ""; } catch { return ""; } })();
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/jarvis_auth`, { method: "POST", headers: { apikey: anon, Authorization: `Bearer ${anon}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_hash: hash }) });
+  const data = await res.json().catch(() => null);
+  return (data === "muse" || data === "device") ? data : null;
 }
 
 /** Stale pending/sent commands become expired; never silently retried. */
