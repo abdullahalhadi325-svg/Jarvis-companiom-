@@ -33,7 +33,6 @@ import android.app.usage.NetworkStats
 import android.app.usage.NetworkStatsManager
 import android.net.ConnectivityManager as CM2
 import android.provider.ContactsContract
-import android.provider.MediaStore
 import org.json.JSONArray
 import java.io.File
 import java.net.HttpURLConnection
