@@ -403,7 +403,8 @@ public final class Reflex {
         if (p.equals(key)) return 100;
         if (l.startsWith(key)) return 80;
         if (l.contains(key)) return 60;
-        // Last package segment, e.g. "katana" / "youtube"String last = p.substring(p.lastIndexOf('.') + 1);
+        // Last package segment, e.g. "katana" / "youtube"
+        String last = p.substring(p.lastIndexOf('.') + 1);
         if (last.equals(key)) return 70;
         if (p.contains(key)) return 40;
         // Word-wise: "google maps" query vs "Maps" label etc.
@@ -506,7 +507,8 @@ public final class Reflex {
 
     private static String reminderTitle(String input, String q) {
         String s = input.trim();
-        // "... to drink water" / "... for medicine"Matcher m = Pattern.compile("(?i)\\b(?:to|for)\\s+(.+)$").matcher(s);
+        // "... to drink water" / "... for medicine"
+        Matcher m = Pattern.compile("(?i)\\b(?:to|for)\\s+(.+)$").matcher(s);
         if (m.find() && !m.group(1).trim().isEmpty()
                 && !m.group(1).trim().equalsIgnoreCase("me")) {
             String t = m.group(1).trim();
