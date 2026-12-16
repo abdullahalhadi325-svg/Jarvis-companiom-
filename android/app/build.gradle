@@ -61,7 +61,7 @@ try {
 // Actions uploads a fixed path; make sure the APK lands there whatever
 // name/ABI folder Gradle chose.
 tasks.register('copyApkForUpload', Copy) {
-    from(layout.buildDirectory.dir('outputs/apk/debug')) {
+    from(layout.buildDirectory.dir('outputs/apk')) {
         include '**/*.apk'
         exclude '**/app-debug.apk'
     }
