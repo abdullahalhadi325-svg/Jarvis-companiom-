@@ -16,11 +16,6 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    splits {
-        abi {
-            enable false
-        }
-    }
     buildTypes {
         release {
             minifyEnabled false
@@ -59,10 +54,3 @@ try {
 }
 
 
-androidComponents {
-    onVariants(selector().all()) { variant ->
-        variant.outputs.each { output ->
-            output.outputFileName.set("app-debug.apk")
-        }
-    }
-}
