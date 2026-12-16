@@ -933,7 +933,7 @@ public final class Schedule {
     // Alarm arming helpers (existing reminder path)
     // =====================================================================
 
-    private static void arm(Activity a, long id, String title,
+    private static void arm(Context a, long id, String title,
                             long triggerMillis, boolean tellUser) {
         PendingIntent pi = pending(a, id, title);
         boolean exactAllowed = true;
