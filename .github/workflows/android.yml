@@ -52,9 +52,21 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug -Pandroid.injected.build.abi=arm64-v8a
 
+      - name: Collect APK (find it wherever Gradle put it)
+        run: |
+          echo "All APKs Gradle produced:"
+          find android/app/build/outputs -name "*.apk" -print
+          APK=$(find android/app/build/outputs -name "*.apk" -type f -printf "%s %p\n" | sort -nr | head -1 | cut -d' ' -f2-)
+          if [ -z "$APK" ]; then
+            echo "ERROR: no APK found under android/app/build/outputs"
+            exit 1
+          fi
+          cp "$APK" jarvis-debug.apk
+          ls -lh jarvis-debug.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: jarvis-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: jarvis-debug.apk
           if-no-files-found: error
