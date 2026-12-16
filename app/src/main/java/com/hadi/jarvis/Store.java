@@ -103,7 +103,7 @@ public final class Store {
         if (clean.isEmpty()) return;
         String stamp = new SimpleDateFormat("dd MMM HH:mm", Locale.US)
                 .format(new Date());
-        String line = stamp + "" + clean.replace('\r', ' ');
+        String line = stamp + " · " + clean.replace('\r', ' ');
         String old = s(c, KEY_HISTORY, "");
         String joined = old.isEmpty() ? line : old + "\n" + line;
 
@@ -126,7 +126,7 @@ public final class Store {
 
     public static String historyText(Context c) {
         String h = s(c, KEY_HISTORY, "");
-        if (h.trim().isEmpty()) return "এখনো কোনো history নেই।";
+        if (h.trim().isEmpty()) return "";
         return h;
     }
 }

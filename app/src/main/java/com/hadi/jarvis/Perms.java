@@ -64,16 +64,16 @@ public final class Perms {
 
         LinearLayout headCard = Ui.card(a);
         LinearLayout headTop = Ui.row(a);
-        TextView head = Ui.text(a,"Permissions — " + grantedCount + "/" + rows.size() + " দেওয়া আছে",
-                16f, true);
+        TextView head = Ui.text(a, "Permissions — " + grantedCount + "/" + rows.size() + " granted",
+                15.5f, true);
         head.setLayoutParams(Ui.weight(1f));
         headTop.addView(head);
         headTop.addView(Ui.chip(a, grantedCount + "/" + rows.size(),
                 grantedCount == rows.size()));
         headCard.addView(headTop);
-        headCard.addView(Ui.mutedText(a,"প্রতিটা permission তুমি নিজে Allow চাপলেই চালু হবে — কিছুই auto-grant হয় না। "+ "কোনটা কেন লাগে, প্রতিটা কার্ডে লেখা আছে। Runtime permission-এ Grant, special access-এ Open বাটন সেটিংসে নিয়ে যাবে।", 13f));
+        headCard.addView(Ui.mutedText(a, "Each permission turns on only when you tap Allow yourself — nothing is auto-granted. " + "Every card explains why it is needed. Grant asks in place; Open takes you to the exact settings screen.", 13f));
 
-        Button refreshBtn = Ui.ghostButton(a, "↻ Refresh — অবস্থা আবার দেখো",
+        Button refreshBtn = Ui.ghostButton(a, "Refresh status",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         list(a, container, refresh);
@@ -95,7 +95,7 @@ public final class Perms {
             }
         }
         if (!missingRuntime.isEmpty()) {
-            Button all = Ui.button(a,"সব runtime permission একসাথে চাও (" + missingRuntime.size() + ")",
+            Button all = Ui.button(a, "Request all runtime permissions (" + missingRuntime.size() + ")",
                     new View.OnClickListener() {
                         @Override public void onClick(View v) {
                             a.requestPermissions(missingRuntime.toArray(
@@ -109,10 +109,10 @@ public final class Perms {
         for (final Row r : rows) {
             LinearLayout card = Ui.card(a);
             LinearLayout top = Ui.row(a);
-            TextView title = Ui.text(a, r.title, 15.5f, true);
+            TextView title = Ui.text(a, r.title, 15f, true);
             title.setLayoutParams(Ui.weight(1f));
             top.addView(title);
-            top.addView(Ui.chip(a, r.granted ? "✓ দেওয়া আছে" : "✗ দেওয়া হয়নি",
+            top.addView(Ui.chip(a, r.granted ? "✓ Granted" : "✗ Not granted",
                     r.granted));
             card.addView(top);
             card.addView(Ui.mutedText(a, r.why, 13f));
@@ -122,7 +122,7 @@ public final class Perms {
                 // the exact system settings screen. Both real Ui.button.
                 String label = r.runtime != null
                         ? "Grant — " + r.title
-                        : "Open — " + r.title + " সেটিংসে গিয়ে চালু করো";
+                        : "Open settings — " + r.title;
                 Button grant = Ui.button(a, label,
                         new View.OnClickListener() {
                             @Override public void onClick(View v) {
@@ -135,7 +135,7 @@ public final class Perms {
             } else {
                 // Already granted: real ghost Open button to view/change it
                 // in system settings (special screen, else app details).
-                Button open = Ui.ghostButton(a, "Open — সেটিংসে দেখো / বদলাও",
+                Button open = Ui.ghostButton(a, "Open settings — view / change",
                         new View.OnClickListener() {
                             @Override public void onClick(View v) {
                                 openSettings(a, r);
@@ -181,7 +181,7 @@ public final class Perms {
                         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:" + a.getPackageName())));
             } catch (Exception e2) {
-                Toast.makeText(a, "Settings খোলা যায়নি — manually দাও।",
+                Toast.makeText(a, "Couldn't open Settings — grant it manually.",
                         Toast.LENGTH_LONG).show();
             }
         }
@@ -203,7 +203,7 @@ public final class Perms {
                         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:" + a.getPackageName())));
             } catch (Exception e2) {
-                Toast.makeText(a, "Settings খোলা যায়নি — manually দেখো।",
+                Toast.makeText(a, "Couldn't open Settings — check it manually.",
                         Toast.LENGTH_LONG).show();
             }
         }
@@ -215,36 +215,36 @@ public final class Perms {
         List<Row> rows = new ArrayList<>();
         String pkg = a.getPackageName();
 
-        rows.add(runtime(a, "Microphone", "Voice command ও \"Jarvis\" wake word-এর জন্য",
+        rows.add(runtime(a, "Microphone", "For voice commands and the \"Jarvis\" wake word",
                 Manifest.permission.RECORD_AUDIO));
-        rows.add(runtime(a, "Camera", "Torch জ্বালাতে",
+        rows.add(runtime(a, "Camera", "To turn on the torch",
                 Manifest.permission.CAMERA));
-        rows.add(runtime(a, "Contacts", "\"call অমুক\" বললে নম্বর খুঁজতে",
+        rows.add(runtime(a, "Contacts", "To find numbers when you say \"call …\"",
                 Manifest.permission.READ_CONTACTS));
-        rows.add(runtime(a, "Phone calls", "সরাসরি call করতে (না দিলে dialer খুলবে)",
+        rows.add(runtime(a, "Phone calls", "To call directly (otherwise the dialer opens)",
                 Manifest.permission.CALL_PHONE));
-        rows.add(runtime(a, "Location", "ঠিক জায়গার নামাজের সময়ের জন্য",
+        rows.add(runtime(a, "Location", "For accurate prayer times where you are",
                 Manifest.permission.ACCESS_FINE_LOCATION,
                 Manifest.permission.ACCESS_COARSE_LOCATION));
 
         if (Build.VERSION.SDK_INT >= 33) {
-            rows.add(runtime(a, "Photos & media", "Storage organizer-এর হিসাবের জন্য","android.permission.READ_MEDIA_IMAGES","android.permission.READ_MEDIA_VIDEO","android.permission.READ_MEDIA_AUDIO"));
-            rows.add(runtime(a, "Notifications", "Reminder ও azan alert দেখাতে","android.permission.POST_NOTIFICATIONS"));
+            rows.add(runtime(a, "Photos & media", "For the storage organizer summary","android.permission.READ_MEDIA_IMAGES","android.permission.READ_MEDIA_VIDEO","android.permission.READ_MEDIA_AUDIO"));
+            rows.add(runtime(a, "Notifications", "To show reminder and azan alerts","android.permission.POST_NOTIFICATIONS"));
         } else {
-            rows.add(runtime(a, "Storage", "Downloads / file organizer-এর জন্য",
+            rows.add(runtime(a, "Storage", "For the Downloads / file organizer",
                     Manifest.permission.READ_EXTERNAL_STORAGE));
         }
 
         // Special access ------------------------------------------------------
-        Row usage = new Row("Usage access","কোন app কত data/time খরচ করছে জানতে", hasUsageAccess(a));
+        Row usage = new Row("Usage access", "To see how much data/time each app uses", hasUsageAccess(a));
         usage.settings = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
         rows.add(usage);
 
-        Row a11y = new Row("Accessibility (Focus lock)","Focus চলাকালে blocked app আটকাতে", isAccessibilityOn(a));
+        Row a11y = new Row("Accessibility (Focus lock)", "To block apps during focus", isAccessibilityOn(a));
         a11y.settings = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
         rows.add(a11y);
 
-        Row notif = new Row("Notification access","Notification digest বানাতে", isNotificationListenerOn(a));
+        Row notif = new Row("Notification access", "To build the notification digest", isNotificationListenerOn(a));
         if (Build.VERSION.SDK_INT >= 22) {
             notif.settings = new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
         } else {
@@ -252,7 +252,7 @@ public final class Perms {
         }
         rows.add(notif);
 
-        Row overlay = new Row("Draw over other apps","অন্য app-এর উপর Jarvis bubble / alert দেখাতে",
+        Row overlay = new Row("Draw over other apps", "To show the Jarvis bubble / alerts over other apps",
                 Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(a));
         if (Build.VERSION.SDK_INT >= 23) {
             overlay.settings = new Intent(
@@ -268,7 +268,7 @@ public final class Perms {
                         a.getSystemService(Context.ALARM_SERVICE);
                 exact = am != null && am.canScheduleExactAlarms();
             } catch (Exception ignored) {}
-            Row alarm = new Row("Exact alarms","Reminder / azan ঠিক মিনিটে বাজাতে", exact);
+            Row alarm = new Row("Exact alarms", "So reminders / azan fire on the exact minute", exact);
             alarm.settings = new Intent("android.settings.REQUEST_SCHEDULE_EXACT_ALARM",
                     Uri.parse("package:" + pkg));
             rows.add(alarm);
@@ -282,7 +282,7 @@ public final class Perms {
                 batteryOk = pm.isIgnoringBatteryOptimizations(pkg);
             }
         } catch (Exception ignored) {}
-        Row battery = new Row("Battery optimization off","Wake word ও reminder যেন ঘুমিয়ে না পড়ে", batteryOk);
+        Row battery = new Row("Battery optimization off", "So the wake word and reminders don't fall asleep", batteryOk);
         if (Build.VERSION.SDK_INT >= 23) {
             battery.settings = new Intent(
                     Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
@@ -295,7 +295,7 @@ public final class Perms {
             try {
                 allFiles = Environment.isExternalStorageManager();
             } catch (Exception ignored) {}
-            Row files = new Row("All files access (optional)","Downloads-এর পুরো হিসাবের জন্য — না দিলেও চলবে", allFiles);
+            Row files = new Row("All files access (optional)", "For a full Downloads summary — fine without it", allFiles);
             files.settings = new Intent("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",
                     Uri.parse("package:" + pkg));
             rows.add(files);

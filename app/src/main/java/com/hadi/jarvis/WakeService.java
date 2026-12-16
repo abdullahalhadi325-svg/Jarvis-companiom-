@@ -73,7 +73,7 @@ public final class WakeService extends Service {
         destroyed = false;
         main = new Handler(Looper.getMainLooper());
         ensureChannel();
-        startForeground(NOTIF_ID, buildNotification("শুনছি — \"Jarvis\" বললেই হাজির হবো।"));
+        startForeground(NOTIF_ID, buildNotification("Listening — say \"Jarvis\" and I'll be there."));
         running = true;
         Store.putB(this, "wakeOn", true);
     }
@@ -82,13 +82,13 @@ public final class WakeService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
-            notifyText("Microphone permission নেই — wake word চলবে না। "+ "Permissions থেকে দাও।");
+            notifyText("No microphone permission — wake word won't work. " + "Grant it in Permissions.");
             Store.putB(this, "wakeOn", false);
             stopSelf();
             return START_NOT_STICKY;
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            notifyText("এই ফোনে speech recognizer পাওয়া যাচ্ছে না — "+ "wake word চলবে না।");
+            notifyText("No speech recognizer on this phone — " + "wake word won't work.");
             Store.putB(this, "wakeOn", false);
             stopSelf();
             return START_NOT_STICKY;
@@ -170,7 +170,7 @@ public final class WakeService extends Service {
             listening = false;
             if (destroyed) return;
             if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
-                notifyText("Microphone permission নেই — wake word বন্ধ।");
+                notifyText("No microphone permission — wake word off.");
                 Store.putB(WakeService.this, "wakeOn", false);
                 stopSelf();
                 return;
@@ -224,8 +224,8 @@ public final class WakeService extends Service {
         long now = System.currentTimeMillis();
         if (now - lastLaunchAt < 5000L) return; // partial+final double-fire
         lastLaunchAt = now;
-        Store.history(this, " Wake word শোনা গেছে");
-        notifyText("শুনেছি, Hadi — হাজির।");
+        Store.history(this, "Wake word heard");
+        notifyText("Heard you, Hadi — I'm here.");
         Reflex.speak(this, "Yes Hadi, বলো।");
         launchApp();
     }
@@ -255,7 +255,7 @@ public final class WakeService extends Service {
                     getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null || nm.getNotificationChannel(CHANNEL_ID) != null) return;
             NotificationChannel ch = new NotificationChannel(CHANNEL_ID,"Jarvis wake word", NotificationManager.IMPORTANCE_LOW);
-            ch.setDescription("\"Jarvis\" শোনার জন্য চলমান service");
+            ch.setDescription("Running service that listens for \"Jarvis\"");
             ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
         } catch (Exception ignored) {}
@@ -283,7 +283,7 @@ public final class WakeService extends Service {
             b.setPriority(Notification.PRIORITY_LOW);
         }
         b.setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle("Jarvis শুনছে")
+                .setContentTitle("Jarvis is listening")
                 .setContentText(text)
                 .setOngoing(true)
                 .setCategory(Notification.CATEGORY_SERVICE)

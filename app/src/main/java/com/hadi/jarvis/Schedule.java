@@ -54,7 +54,7 @@ public final class Schedule {
                 ? "Reminder" : title.trim();
         long now = System.currentTimeMillis();
         if (triggerMillis <= now) {
-            Toast.makeText(a, "ওই সময়টা তো পেরিয়ে গেছে, Hadi।",
+            Toast.makeText(a, "That time has already passed, Hadi.",
                     Toast.LENGTH_SHORT).show();
             return -1L;
         }
@@ -164,7 +164,7 @@ public final class Schedule {
                     am.set(AlarmManager.RTC_WAKEUP, triggerMillis, pi);
                 }
                 if (tellUser) {
-                    Toast.makeText(a,"Exact alarm permission দিলে reminder ঠিক সময়ে বাজবে।",
+                    Toast.makeText(a, "Allow exact alarms so reminders fire on time.",
                             Toast.LENGTH_LONG).show();
                     try {
                         Intent i = new Intent("android.settings.REQUEST_SCHEDULE_EXACT_ALARM",

@@ -70,10 +70,10 @@ public final class ReminderReceiver extends BroadcastReceiver {
             b.setVibrate(new long[]{0, 400, 200, 400});
         }
         b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setContentTitle("⏰ " + title)
-                .setContentText("Hadi, সময় হয়ে গেছে।")
+                .setContentTitle(title)
+                .setContentText("Hadi, it's time.")
                 .setStyle(new Notification.BigTextStyle()
-                        .bigText(title + "\nHadi, সময় হয়ে গেছে।"))
+                        .bigText(title + "\nHadi, it's time."))
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setAutoCancel(true)
                 .setVisibility(Notification.VISIBILITY_PUBLIC);
@@ -95,7 +95,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
         vibrate(context);
 
         if (id != 0L) Schedule.remove(context, id);
-        Store.history(context, "⏰ Reminder fired: " + title);
+        Store.history(context, "Reminder fired: " + title);
     }
 
     /** azanUri pref if set and parseable, else alarm ringtone, else default. */
@@ -120,7 +120,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
         try {
             if (nm.getNotificationChannel(channelId) != null) return;
             NotificationChannel ch = new NotificationChannel(channelId,"Jarvis reminders", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("Reminder ও azan alert");
+            ch.setDescription("Reminder and azan alerts");
             ch.enableVibration(true);
             ch.setVibrationPattern(new long[]{0, 400, 200, 400});
             ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);

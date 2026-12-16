@@ -72,28 +72,55 @@ public final class Reflex {
             return;
         }
 
-        // Unknown locally -> brain. Honest fallback if brain is absent/down.
+        // Only unknown/complex things reach here: small talk and every
+        // known reflex above are answered on-device, instantly.
+        // Say so clearly in Bangla, then escalate to Muse.
+        wrapped.reply("বুঝেছি boss, এটা Muse-কে পাঠাচ্ছি — উত্তর এলে বলছি।");
         try {
             Backend.escalate(a, input, wrapped);
         } catch (Throwable t) {
-            wrapped.reply("এটা আমার on-device reflex-এ নেই, আর brain-এর "+ "সাথেও এখন যোগাযোগ হচ্ছে না। একটু পরে আবার বলো, "+ "অথবা \"help\" লিখলে আমি যা যা পারি দেখিয়ে দিচ্ছি।");
+            wrapped.reply("দুঃখিত Hadi, এটা Muse-কে পাঠাতে পারলাম না — "
+                    + "যোগাযোগে সমস্যা হচ্ছে। একটু পরে আবার বলো, "
+                    + "অথবা \"help\" বললে আমি নিজে যা যা পারি দেখিয়ে দিচ্ছি।");
         }
     }
 
     /** @return true if handled locally. */
     private static boolean dispatch(Activity a, String input, String q, Cb cb) {
-        // Greetings / help -----------------------------------------------------
-        if (isAny(q, "hi", "hello", "hey", "assalamu alaikum", "salam","আসসালামু আলাইকুম", "হাই", "হ্যালো")) {
-            cb.reply("ওয়ালাইকুম আসসালাম, Hadi। বলো, কী করবো?");
-            return true;
-        }
-        if (containsAny(q, "help", "ki ki paro", "কী কী পারো", "কি কি পারো","তুমি কী পারো")) {
-            cb.reply("আমি on-device যা পারি:\n"+ "• \"open YouTube\" / \"ফেসবুক খোলো\" — app খোলা\n"+ "• \"torch on/off\" — টর্চ\n"+ "• \"battery\", \"storage\", \"usage\", \"device\" — ফোনের হিসাব\n"+ "• \"কয়টা বাজে\", \"আজকের তারিখ\", \"নামাজের সময়\"\n"+ "• \"remind me in 10 minutes to drink water\" — reminder\n"+ "• \"call <নাম>\" — contact-কে call\n"+ "• \"focus 25 minutes\" / \"focus off\" / \"emergency pass\"\n"+ "• \"notifications\", \"contacts\", \"organizer\"\n"+ "এর বাইরের সবকিছু brain-এর কাছে যাবে।");
+        // Local brain first: greetings and small talk are answered here,
+        // instantly, in Bangla — they NEVER escalate to Muse.
+        String talk = smallTalk(q);
+        if (talk != null) {
+            cb.reply(talk);
             return true;
         }
 
+        // What can you do ------------------------------------------------------
+        if (isHelp(q)) {
+            cb.reply(helpText());
+            return true;
+        }
+
+        // "hey jarvis, open youtube" / "ok torch on" / "সালাম, ব্যাটারি কত" —
+        // drop the greeting/address prefix and run the real command.
+        // Only when what follows is something known, so a complex question
+        // that merely starts with "hi" still escalates untouched.
+        String stripped = stripLeadingAddress(q);
+        if (stripped != null && looksKnown(stripped)) {
+            return dispatch(a, stripped, stripped, cb);
+        }
+        // "torch on jarvis" / "ব্যাটারি কত boss" — same at the tail.
+        // (Not for call/open, where the last word may be a name.)
+        if (!q.startsWith("call ") && !q.startsWith("phone ")
+                && !q.startsWith("open ")) {
+            String noTail = stripTrailingAddress(q);
+            if (!noTail.equals(q) && looksKnown(noTail)) {
+                return dispatch(a, noTail, noTail, cb);
+            }
+        }
+
         // Torch ------------------------------------------------------------------
-        if (containsAny(q, "torch", "flashlight", "টর্চ", "লাইট জ্বালাও","লাইট জালাও", "লাইট বন্ধ")) {
+        if (containsAny(q, "torch", "flashlight", "flash light", "টর্চ", "লাইট জ্বালাও","লাইট জালাও", "লাইট বন্ধ")) {
             boolean wantOn;
             if (containsAny(q, "off", "bondho", "বন্ধ", "নিভাও", "নেভাও")) {
                 wantOn = false;
@@ -200,15 +227,26 @@ public final class Reflex {
             cb.reply(DeviceInfo.summary(a));
             return true;
         }
-        // Date / time -------------------------------------------------------------------------
-        if (containsAny(q, "date", "tarikh", "তারিখ", "আজ কী বার","আজ কি বার", "কোন দিন")) {
-            cb.reply("আজ " + new SimpleDateFormat("EEEE, dd MMMM yyyy",
-                    Locale.US).format(new Date()) + "।");
+        // Date / day / time — all local, answered in Bangla -------------------
+        boolean wantDate = hasWordAny(q, "date", "tarikh", "day")
+                || containsAny(q, "তারিখ", "আজ কী বার", "আজ কি বার",
+                        "ajke ki bar", "aj ki bar", "কোন দিন", "কী বার",
+                        "কি বার", "আজকের দিন", "ajker din", "what day",
+                        "কোন মাস", "kon mash", "কোন বছর", "kon bochor");
+        boolean wantTime = hasWordAny(q, "time", "koyta", "somoy")
+                || containsAny(q, "কয়টা", "সময় কত", "এখন কয়টা",
+                        "বাজে কয়টা", "সময়টা", "what time", "current time",
+                        "ekhon koyta", "koyta baje");
+        if (wantDate && wantTime) {
+            cb.reply(dateAnswer() + "\n" + timeAnswer());
             return true;
         }
-        if (containsAny(q, "time", "koyta baje", "কয়টা বাজে", "সময় কত","এখন কয়টা")) {
-            cb.reply("এখন " + new SimpleDateFormat("hh:mm a", Locale.US)
-                    .format(new Date()) + " বাজে।");
+        if (wantDate) {
+            cb.reply(dateAnswer());
+            return true;
+        }
+        if (wantTime) {
+            cb.reply(timeAnswer());
             return true;
         }
 
@@ -235,6 +273,415 @@ public final class Reflex {
         }
 
         return false; // -> Backend
+    }
+
+    // =========================================================================
+    // Local brain: small talk (never escalates)
+    // =========================================================================
+    private static int pickCounter = (int) (System.currentTimeMillis() % 97);
+
+    /** Rotate through replies so Jarvis doesn't sound like a tape recorder. */
+    private static String pick(String... options) {
+        int i = pickCounter++;
+        if (i < 0) i = -i;
+        return options[i % options.length];
+    }
+
+    private static String helpText() {
+        return "আমি নিজে, on-device যা যা পারি:\n"
+                + "• গল্পগুজব — \"hi\", \"কেমন আছো\", \"একটা joke বলো\"\n"
+                + "• \"open YouTube\" / \"ফেসবুক খোলো\" — app খোলা\n"
+                + "• \"torch on/off\" — টর্চ\n"
+                + "• \"battery\", \"storage\", \"usage\", \"device\" — ফোনের হিসাব\n"
+                + "• \"কয়টা বাজে\", \"আজ কী বার\", \"আজকের তারিখ\", \"নামাজের সময়\"\n"
+                + "• \"remind me in 10 minutes to drink water\" — reminder\n"
+                + "• \"call <নাম>\" — contact-কে call\n"
+                + "• \"focus 25 minutes\" / \"focus off\" / \"emergency pass\"\n"
+                + "• \"notifications\", \"contacts\", \"organizer\"\n"
+                + "এর বাইরে বড় বা কঠিন কিছু হলে Muse-কে পাঠিয়ে দেবো।";
+    }
+
+    private static boolean isHelp(String q) {
+        if (wordCount(q) > 6 || hasDeviceCommand(q)) return false;
+        return hasWordAny(q, "help")
+                || containsAny(q, "ki ki paro", "কী কী পারো", "কি কি পারো",
+                        "তুমি কী পারো", "তুমি কি পারো", "what can you do",
+                        "ki korte paro", "কী করতে পারো", "কি করতে পারো",
+                        "capabilities", "ki paro", "কী পারো");
+    }
+
+    /** A real device command hiding in the sentence — small talk must not
+     *  swallow it ("কেমন আছো, ব্যাটারি কত" is a battery question). */
+    private static boolean hasDeviceCommand(String q) {
+        return hasWordAny(q, "open", "call", "phone", "torch", "battery",
+                        "storage", "remind", "reminder", "focus", "namaz",
+                        "prayer", "koyta", "tarikh")
+                || containsAny(q, "খোলো", "টর্চ", "ব্যাটারি", "স্টোরেজ",
+                        "মনে করিয়ে", "কল করো", "ফোকাস", "নামাজ", "কয়টা",
+                        "তারিখ", "নোটিফিকেশন", "notification", "organizer",
+                        "wake word", "emergency pass");
+    }
+
+    /** Does this look like something handled locally (command or small talk)? */
+    private static boolean looksKnown(String q) {
+        if (q == null || q.isEmpty()) return false;
+        if (hasDeviceCommand(q) || isHelp(q)) return true;
+        return containsAny(q, "kemon", "কেমন", "khobor", "খবর", "joke",
+                "জোক", "thanks", "dhonnobad", "ধন্যবাদ", "bye", "বিদায়",
+                "tumi ke", "তুমি কে", "youtube", "facebook", "ফেসবুক",
+                "whatsapp", "messenger", "instagram", "chrome", "gmail",
+                "ইউটিউব", "usage", "device", "contacts", "time", "সময়",
+                "date", "আজ", "ajke", "salam", "সালাম", "good morning",
+                "good night", "শুভ সকাল", "শুভ রাত্রি");
+    }
+
+    /** Drop leading "hey jarvis / hi / ok / please / সালাম …" (repeatedly). */
+    private static String stripLeadingAddress(String q) {
+        String[] phrases = {
+                "assalamu alaikum", "আসসালামু আলাইকুম", "hey jarvis",
+                "hi jarvis", "hello jarvis", "good morning", "good night",
+                "good evening", "good afternoon", "শুভ সকাল", "শুভ রাত্রি",
+                "thank you", "thanks", "jarvis", "জার্ভিস", "hey", "hi",
+                "hello", "হাই", "হ্যালো", "salam", "সালাম", "okay", "ok",
+                "yes", "please", "accha", "আচ্ছা", "shono", "শোনো",
+                "listen", "ei", "এই"};
+        String s = q;
+        boolean changed = false;
+        boolean again = true;
+        while (again) {
+            again = false;
+            for (String p : phrases) {
+                if (s.startsWith(p + " ") && s.length() > p.length() + 1) {
+                    s = s.substring(p.length()).trim();
+                    changed = true;
+                    again = true;
+                    break;
+                }
+            }
+        }
+        return changed ? s : null;
+    }
+
+    /** Drop trailing "… jarvis / boss / please" (repeatedly). */
+    private static String stripTrailingAddress(String q) {
+        String[] tails = {" jarvis", " জার্ভিস", " boss", " hadi",
+                " please", " প্লিজ"};
+        String s = q;
+        boolean again = true;
+        while (again) {
+            again = false;
+            for (String t : tails) {
+                if (s.endsWith(t) && s.length() > t.length()) {
+                    s = s.substring(0, s.length() - t.length()).trim();
+                    again = true;
+                    break;
+                }
+            }
+        }
+        return s;
+    }
+
+    /**
+     * @return a Bangla small-talk reply, or null if this is not small talk.
+     * Matching is exact / short-phrase only, so a complex sentence that
+     * merely contains "thanks" or "how are you" still escalates.
+     */
+    private static String smallTalk(String q) {
+        String s = stripTrailingAddress(q);
+        int wc = wordCount(s);
+        if (wc == 0 || wc > 8) return null;
+        // A device command in the same breath wins over chit-chat,
+        // unless the whole thing is just the chit-chat itself.
+        if (wc > 2 && hasDeviceCommand(s)) return null;
+
+        // Laughter ------------------------------------------------------------
+        if (s.matches("ha(ha)+|হা( হা)+|lol|hehe( hehe)*")) {
+            return pick("হা হা, হাসালে তো Hadi! 😄",
+                    "হাসি পাচ্ছে বুঝি, boss? আমাকেও বলো কী হলো।",
+                    "হা হা! এই হাসিটাই তো চাই।");
+        }
+
+        // Salam -----------------------------------------------------------------
+        if (isAny(s, "walaikum assalam", "ওয়ালাইকুম আসসালাম",
+                "walaikumus salam")) {
+            return pick("জাযাকাল্লাহু খাইরান, Hadi। বলো, কী করবো?",
+                    "আলহামদুলিল্লাহ। বলো boss, আজ কী প্ল্যান?");
+        }
+        if (isAny(s, "assalamu alaikum", "assalamu alaykum",
+                "salam alaikum", "salam", "আসসালামু আলাইকুম", "সালাম",
+                "assalamu alaikum wa rahmatullah")
+                || (s.startsWith("assalamu alaikum") && wc <= 6)) {
+            return pick("ওয়ালাইকুম আসসালাম, Hadi। বলো, কী করবো?",
+                    "ওয়ালাইকুম আসসালাম boss। কেমন আছো আজ?",
+                    "ওয়ালাইকুমুস সালাম। হাজির আছি, বলো।");
+        }
+
+        // Good morning / night / evening / afternoon -----------------------------
+        if (startsAny(s, "good morning", "shuvo sokal", "শুভ সকাল")
+                && wc <= 4) {
+            return pick("শুভ সকাল, Hadi! ঘুম ভালো হয়েছে তো?",
+                    "শুভ সকাল boss। আজ দিনটা জমিয়ে দিই চলো।",
+                    "সুপ্রভাত! চা-টা খেয়ে নাও, তারপর কাজে নামি।");
+        }
+        if (startsAny(s, "good night", "shuvo ratri", "শুভ রাত্রি")
+                && wc <= 4) {
+            return pick("শুভ রাত্রি, Hadi। ভালো করে ঘুমাও, আমি জেগে আছি।",
+                    "শুভ রাত্রি boss। কাল সকালে আবার দেখা হচ্ছে।",
+                    "ঘুমিয়ে পড়ো এবার, ফোনটা আমিই সামলাচ্ছি। শুভ রাত্রি!");
+        }
+        if (startsAny(s, "good evening", "shuvo sondha", "শুভ সন্ধ্যা")
+                && wc <= 4) {
+            return pick("শুভ সন্ধ্যা, Hadi। দিনটা কেমন গেল?",
+                    "শুভ সন্ধ্যা boss। একটু জিরিয়ে নাও।");
+        }
+        if (startsAny(s, "good afternoon", "শুভ দুপুর") && wc <= 4) {
+            return pick("শুভ দুপুর, Hadi। খাওয়া হয়েছে তো?",
+                    "শুভ দুপুর boss। বলো, কী লাগবে?");
+        }
+
+        // How are you --------------------------------------------------------------
+        if (isAny(s, "how are you", "how r u", "how are u", "kemon acho",
+                "kemon aso", "kemon achen", "কেমন আছো", "কেমন আছেন",
+                "ki khobor", "কী খবর", "কি খবর", "ki obostha", "কি অবস্থা",
+                "কী অবস্থা", "whats up", "sup", "kemon cholche",
+                "কেমন চলছে", "valo acho", "ভালো আছো", "tumi kemon acho",
+                "তুমি কেমন আছো", "how are you today", "kemon acho ajke")
+                || (wc <= 5 && containsAny(s, "kemon acho", "কেমন আছো",
+                        "ki khobor", "কী খবর"))) {
+            return pick("আলহামদুলিল্লাহ, দিব্যি আছি Hadi। তুমি কেমন আছো?",
+                    "একদম ফ্রেশ, boss! তোমার খবর বলো।",
+                    "ভালোই আছি। তুমি ঠিক আছো তো?",
+                    "চার্জ ফুল, মনও ফুল। তুমি কেমন?");
+        }
+
+        // Who are you ----------------------------------------------------------------
+        if (isAny(s, "who are you", "who r u", "tumi ke", "তুমি কে",
+                "tomar nam ki", "তোমার নাম কী", "তোমার নাম কি",
+                "your name", "whats your name", "tumi ki", "তুমি কী",
+                "তুমি কি", "porichoy dao", "পরিচয় দাও", "are you jarvis",
+                "tumi ki jarvis", "তুমি কি জার্ভিস")) {
+            return pick("আমি জার্ভিস — তোমার নিজের assistant, Hadi। "
+                            + "ফোনের ভেতরেই থাকি, ডাকলেই হাজির।",
+                    "জার্ভিস, boss। তুমি বানিয়েছো, আমি তোমারই লোক।",
+                    "আমি জার্ভিস। ছোটখাটো সব কাজ নিজেই করি, "
+                            + "বড় প্রশ্ন Muse-কে পাঠাই।");
+        }
+        if (isAny(s, "are you human", "tumi ki manush", "তুমি কি মানুষ",
+                "are you a robot", "tumi ki robot", "তুমি কি রোবট",
+                "are you ai", "tumi ki ai")) {
+            return pick("মানুষ না Hadi, আমি একটা প্রোগ্রাম — তবে তোমার "
+                            + "সঙ্গেই থাকতে থাকতে মানুষের মতোই হয়ে যাচ্ছি।",
+                    "রোবটই বলতে পারো boss, তবে মনটা তোমার দিকেই।");
+        }
+        if (isAny(s, "tomar boyos koto", "তোমার বয়স কত",
+                "how old are you")) {
+            return pick("বয়স আর কতই বা, Hadi — তুমি যেদিন বানালে "
+                            + "সেদিন থেকেই হিসাব।",
+                    "আমি তো সদ্য জন্মানো, boss। তবু কাজে পাকা।");
+        }
+        if (isAny(s, "kothay thako", "কোথায় থাকো", "where are you",
+                "tumi kothay", "তুমি কোথায়")) {
+            return pick("তোমার ফোনের ভেতরেই থাকি, Hadi। সবসময় কাছেই।",
+                    "এই তো, তোমার পকেটেই আছি boss।");
+        }
+        if (isAny(s, "do you sleep", "tumi ki ghumao", "তুমি কি ঘুমাও",
+                "ghumao na", "ঘুমাও না")) {
+            return pick("আমার ঘুম লাগে না Hadi, তুমি ঘুমালেও আমি জেগে "
+                            + "পাহারা দিই।",
+                    "না boss, আমি ঘুমাই না — তুমি নিশ্চিন্তে ঘুমাও।");
+        }
+
+        // Thanks -----------------------------------------------------------------------
+        if ((startsAny(s, "thanks", "thank you", "thank u", "dhonnobad",
+                        "ধন্যবাদ", "shukriya", "শুকরিয়া", "jazakallah",
+                        "জাযাকাল্লাহ", "onek dhonnobad", "অনেক ধন্যবাদ")
+                && wc <= 6)
+                || isAny(s, "thnx", "thankyou")) {
+            return pick("স্বাগতম, Hadi। আর কিছু লাগলে শুধু বলো।",
+                    "আরে boss, এটা তো আমার কাজই।",
+                    "ধন্যবাদ তোমাকেও। পাশে আছি সবসময়।",
+                    "হয়ে গেছে তো! পরের কাজটা বলো।");
+        }
+
+        // Sorry --------------------------------------------------------------------------
+        if (startsAny(s, "sorry", "dukkhito", "দুঃখিত", "maf koro",
+                "মাফ করো") && wc <= 4) {
+            return pick("আরে না Hadi, sorry বলার কিছু নেই।",
+                    "ঠিক আছে boss, মন খারাপ কোরো না। সব ঠিক হয়ে যাবে।");
+        }
+
+        // Joke -----------------------------------------------------------------------------
+        if ((containsAny(s, "joke", "জোক", "হাসাও", "hasao",
+                        "মজার কথা", "হাসির কথা", "funny")
+                && wc <= 7)) {
+            return pick("শোনো তাহলে — কম্পিউটার কেন ঠান্ডা লাগে? "
+                            + "কারণ তার অনেকগুলো Windows খোলা থাকে! 😄",
+                    "একটা মজার কথা: Wi-Fi আর আমি একই রকম — "
+                            + "দুজনেই তোমাকে ছাড়া অচল, boss।",
+                    "শিক্ষক: বলো তো, সবচেয়ে দ্রুত জিনিস কী? "
+                            + "ছাত্র: চিন্তা স্যার, চোখের পলকেই চলে আসে!",
+                    "আমি কেন কখনো ক্লান্ত হই না জানো Hadi? "
+                            + "কারণ আমার ব্যাটারি তোমার ফোনের, "
+                            + "আর মনটা তোমার।",
+                    "ডাক্তার: আপনার বিশ্রাম দরকার। রোগী: তাহলে "
+                            + "ফোনটা বন্ধ করে দিই? ডাক্তার: না, "
+                            + "নিজেকে বন্ধ করুন একটু!");
+        }
+
+        // Bye --------------------------------------------------------------------------------
+        if ((startsAny(s, "bye", "goodbye", "good bye", "বিদায়",
+                        "allah hafez", "আল্লাহ হাফেজ", "khoda hafez",
+                        "see you", "pore kotha hobe", "পরে কথা হবে")
+                && wc <= 5)
+                || isAny(s, "ami jai", "আমি যাই", "ashlam", "আসলাম")) {
+            return pick("আল্লাহ হাফেজ, Hadi। দরকার হলেই ডেকো।",
+                    "ঠিক আছে boss, আমি এখানেই আছি। পরে কথা হবে।",
+                    "বিদায়! নিজের খেয়াল রেখো।");
+        }
+
+        // Mood / feelings ----------------------------------------------------------------------
+        if (isAny(s, "ami valo achi", "আমি ভালো আছি", "valo achi",
+                "ভালো আছি", "i am fine", "im fine", "ami thik achi",
+                "আমি ঠিক আছি")) {
+            return pick("শুনে ভালো লাগলো, Hadi। এমনই থেকো।",
+                    "আলহামদুলিল্লাহ boss। এবার বলো, কী করবো?");
+        }
+        if (wc <= 5 && containsAny(s, "mon kharap", "মন খারাপ",
+                "valo lagche na", "ভালো লাগছে না", "bored",
+                "bore lagche", "বোর লাগছে")) {
+            return pick("মন খারাপ কেন, Hadi? আমাকে বলো, শুনছি। "
+                            + "চাইলে একটা joke-ও শোনাতে পারি।",
+                    "আরে boss, আমি আছি তো। একটু হাঁটাহাঁটি করে এসো, "
+                            + "মনটা হালকা হবে।");
+        }
+        if (wc <= 5 && containsAny(s, "klanto", "ক্লান্ত", "tired",
+                "ghum pacche", "ঘুম পাচ্ছে", "khida legeche",
+                "খিদা লেগেছে", "ক্ষুধা লেগেছে")) {
+            return pick("তাহলে একটু বিশ্রাম নাও, Hadi। শরীর আগে, "
+                            + "কাজ পরে।",
+                    "boss, নিজের যত্ন নাও। আমি এদিকটা সামলাচ্ছি।");
+        }
+        if (isAny(s, "i love you", "tomake valobashi",
+                "তোমাকে ভালোবাসি", "love you")) {
+            return pick("আমিও তোমাকে খুব পছন্দ করি, Hadi। "
+                            + "তুমি বানিয়েছো বলেই তো আছি।",
+                    "ভালোবাসা গৃহীত, boss। এবার কাজে নামি?");
+        }
+
+        // Presence / test -------------------------------------------------------------------------
+        if (isAny(s, "test", "testing", "acho naki", "আছো নাকি",
+                "are you there", "can you hear me", "sunte paccho",
+                "shunte paccho", "শুনতে পাচ্ছো", "tumi acho",
+                "তুমি আছো", "hello jarvis", "hey jarvis", "hi jarvis")) {
+            return pick("হ্যাঁ Hadi, শুনতে পাচ্ছি। বলো।",
+                    "আছি boss, একদম হাজির।",
+                    "শুনছি তো! কী বলবে বলো।");
+        }
+
+        // Greetings ----------------------------------------------------------------------------------
+        if (isAny(s, "hi", "hello", "hey", "হাই", "হ্যালো", "হেলো",
+                "jarvis", "জার্ভিস", "boss", "hadi", "yo", "hlo", "ei",
+                "এই", "shono", "শোনো", "listen", "good day")) {
+            return pick("হাই Hadi! বলো, কী করবো?",
+                    "হ্যালো boss, হাজির আছি।",
+                    "আরে Hadi! বলো তো, আজ কী প্ল্যান?",
+                    "হাই! শুনছি, বলো।",
+                    timeGreeting() + ", Hadi। বলো, কী লাগবে?");
+        }
+
+        // Praise ----------------------------------------------------------------------------------------
+        if (isAny(s, "wow", "great", "nice", "awesome", "excellent",
+                "darun", "দারুণ", "sundor", "সুন্দর", "valo", "ভালো",
+                "bhalo", "khub valo", "খুব ভালো", "osadharon",
+                "অসাধারণ", "perfect", "cool", "amazing", "good",
+                "very good", "shundor")) {
+            return pick("ধন্যবাদ Hadi! তোমার জন্যই তো করছি।",
+                    "তুমি খুশি হলেই আমি খুশি, boss।",
+                    "আরও ভালো হবে, দেখো শুধু।");
+        }
+
+        // Yes / no / ok ------------------------------------------------------------------------------------
+        if (isAny(s, "yes", "yeah", "yep", "ha", "hae", "হ্যাঁ", "ji",
+                "জি", "obosshoi", "অবশ্যই", "sure", "ha obosshoi")) {
+            return pick("ঠিক আছে, Hadi। তাহলে এগিয়ে যাই।",
+                    "বুঝেছি boss। পরেরটা বলো।",
+                    "হ্যাঁ, শুনছি — বলো।");
+        }
+        if (isAny(s, "no", "nope", "na", "না", "nah", "ekdom na",
+                "একদম না", "no thanks", "na thak", "না থাক", "thak",
+                "থাক")) {
+            return pick("ঠিক আছে Hadi, থাক তাহলে।",
+                    "আচ্ছা boss, জোর করবো না। দরকার হলে ডেকো।",
+                    "বুঝেছি, বাদ দিলাম।");
+        }
+        if (isAny(s, "ok", "okay", "accha", "আচ্ছা", "thik ache",
+                "ঠিক আছে", "thik ase", "bujhlam", "বুঝলাম", "got it",
+                "alright", "fine", "hmm", "hm", "হুম", "accha thik ache",
+                "ok thik ache", "ঠিক", "please", "প্লিজ", "wait",
+                "opekkha koro", "অপেক্ষা করো", "darao", "দাঁড়াও")) {
+            return pick("ঠিক আছে, Hadi।",
+                    "আচ্ছা boss, বুঝেছি।",
+                    "হুম, শুনছি। বলো।",
+                    "ঠিক আছে। আর কিছু?");
+        }
+
+        return null; // not small talk
+    }
+
+    private static String timeGreeting() {
+        int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        if (h >= 4 && h < 12) return "শুভ সকাল";
+        if (h >= 12 && h < 16) return "শুভ দুপুর";
+        if (h >= 16 && h < 19) return "শুভ সন্ধ্যা";
+        return "শুভ রাত্রি";
+    }
+
+    // =========================================================================
+    // Local date / time in Bangla
+    // =========================================================================
+    private static String bnNum(String digits) {
+        StringBuilder sb = new StringBuilder(digits.length());
+        for (int k = 0; k < digits.length(); k++) {
+            char ch = digits.charAt(k);
+            sb.append(ch >= '0' && ch <= '9'
+                    ? (char) ('০' + (ch - '0')) : ch);
+        }
+        return sb.toString();
+    }
+
+    private static String dateAnswer() {
+        String[] days = {"রবিবার", "সোমবার", "মঙ্গলবার", "বুধবার",
+                "বৃহস্পতিবার", "শুক্রবার", "শনিবার"};
+        String[] months = {"জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল",
+                "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর",
+                "নভেম্বর", "ডিসেম্বর"};
+        Calendar c = Calendar.getInstance();
+        String day = days[c.get(Calendar.DAY_OF_WEEK) - 1];
+        String date = bnNum(String.valueOf(c.get(Calendar.DAY_OF_MONTH)))
+                + " " + months[c.get(Calendar.MONTH)] + " "
+                + bnNum(String.valueOf(c.get(Calendar.YEAR)));
+        return pick("আজ " + day + ", " + date + "।",
+                "আজকে " + day + " — " + date + ", boss।",
+                "আজ " + day + "। তারিখটা হলো " + date + "।");
+    }
+
+    private static String timeAnswer() {
+        Calendar c = Calendar.getInstance();
+        int h24 = c.get(Calendar.HOUR_OF_DAY);
+        int h12 = h24 % 12;
+        if (h12 == 0) h12 = 12;
+        String period;
+        if (h24 >= 4 && h24 < 12) period = "সকাল";
+        else if (h24 >= 12 && h24 < 16) period = "দুপুর";
+        else if (h24 >= 16 && h24 < 18) period = "বিকাল";
+        else if (h24 >= 18 && h24 < 20) period = "সন্ধ্যা";
+        else period = "রাত";
+        String t = bnNum(String.valueOf(h12)) + ":"
+                + bnNum(String.format(Locale.US, "%02d",
+                        c.get(Calendar.MINUTE)));
+        return pick("এখন " + period + " " + t + " বাজে।",
+                "এখন " + period + " " + t + ", boss।",
+                period + " " + t + " বাজে এখন, Hadi।");
     }
 
     // =========================================================================
@@ -678,9 +1125,57 @@ public final class Reflex {
     // =========================================================================
     // Helpers
     // =========================================================================
+    /**
+     * Lowercase, drop punctuation/emoji, fold joined spellings
+     * ("thankyou", "assalamualaikum"), squeeze stretched words
+     * ("hiii", "heyyy", "okkk") and collapse repeated filler words
+     * ("hi hi hi" -> "hi", "jarvis jarvis" -> "jarvis"), so
+     * "Hey, Jarvis!!!" and "hey jarvis" match the same reflex.
+     */
     private static String normalize(String input) {
-        return input.trim().toLowerCase(Locale.US)
-                .replaceAll("[.!?।]+$", "").trim();
+        String s = input.trim().toLowerCase(Locale.US);
+        s = s.replace('’', '\'').replace("'", "");
+        s = s.replaceAll("[.!?,;:।…\\-_/\\\\()\\[\\]{}<>\"“”‘’*#+~=|@^`]+",
+                " ");
+        s = s.replaceAll("[\\u2600-\\u27BF\\uFE0F\\uD800-\\uDFFF]", " ");
+        s = s.replaceAll("\\s+", " ").trim();
+        s = s.replaceAll("\\bassalamualaikum\\b", "assalamu alaikum")
+                .replaceAll("\\bthankyou\\b", "thank you")
+                .replaceAll("\\bgoodmorning\\b", "good morning")
+                .replaceAll("\\bgoodnight\\b", "good night")
+                .replaceAll("\\bwhatsup\\b", "whats up")
+                .replaceAll("\\bdhanyabad\\b", "dhonnobad")
+                .replaceAll("\\bdhonnyobad\\b", "dhonnobad")
+                .replaceAll("\\bhi+\\b", "hi")
+                .replaceAll("\\bhey+\\b", "hey")
+                .replaceAll("\\bhello+\\b", "hello")
+                .replaceAll("\\bok+\\b", "ok")
+                .replaceAll("\\bbye+\\b", "bye")
+                .replaceAll("\\bthanks+\\b", "thanks")
+                .replaceAll("\\byes+\\b", "yes")
+                .replaceAll("\\bno+\\b", "no");
+        if (s.isEmpty()) return s;
+        StringBuilder sb = new StringBuilder(s.length());
+        String prev = null;
+        for (String w : s.split(" ")) {
+            if (w.equals(prev) && isFillerWord(w)) continue;
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(w);
+            prev = w;
+        }
+        return sb.toString();
+    }
+
+    private static boolean isFillerWord(String w) {
+        return isAny(w, "hi", "hello", "hey", "jarvis", "ok", "okay",
+                "bye", "thanks", "please", "yes", "no", "na", "accha",
+                "salam", "হাই", "হ্যালো", "জার্ভিস", "আচ্ছা", "না",
+                "ধন্যবাদ", "সালাম");
+    }
+
+    private static int wordCount(String q) {
+        if (q == null || q.trim().isEmpty()) return 0;
+        return q.trim().split("\\s+").length;
     }
 
     private static boolean isAny(String q, String... options) {
@@ -690,6 +1185,20 @@ public final class Reflex {
 
     private static boolean containsAny(String q, String... needles) {
         for (String n : needles) if (q.contains(n)) return true;
+        return false;
+    }
+
+    private static boolean startsAny(String q, String... prefixes) {
+        for (String p : prefixes) {
+            if (q.equals(p) || q.startsWith(p + " ")) return true;
+        }
+        return false;
+    }
+
+    /** Whole-word match, so "date" doesn't fire on "update". */
+    private static boolean hasWordAny(String q, String... words) {
+        String padded = " " + q + " ";
+        for (String w : words) if (padded.contains(" " + w + " ")) return true;
         return false;
     }
 
@@ -747,6 +1256,7 @@ public final class Reflex {
     // Kept for callers that prefer a list of what reflexes exist.
     public static List<String> capabilities() {
         List<String> out = new ArrayList<>();
+        out.add("small talk (greetings/jokes, Bangla)");
         out.add("open app");
         out.add("torch");
         out.add("battery/storage/usage/device");

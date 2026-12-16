@@ -82,8 +82,8 @@ public final class JarvisAccessibilityService extends AccessibilityService {
             lastBlockedPkg = pkg;
             lastToastAt = now;
             long mins = Math.max(1L, Math.round((focusUntil - now) / 60000.0));
-            Toast.makeText(this,"Focus lock চলছে, Hadi — আর " + mins
-                            + " মিনিট। পড়ায় মন দাও।",
+            Toast.makeText(this, "Focus lock is on, Hadi — " + mins
+                            + " minutes left. Back to it.",
                     Toast.LENGTH_SHORT).show();
         }
     }

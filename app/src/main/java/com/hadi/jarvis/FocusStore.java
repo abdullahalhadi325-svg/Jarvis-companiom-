@@ -46,7 +46,7 @@ public final class FocusStore {
         return Store.l(c, KEY_PASS, 0L) > System.currentTimeMillis();
     }
 
-    /** Human state line for the UI, Bangla-first. */
+    /** Human state line for voice/text replies, Bangla. */
     public static String state(Context c) {
         long now = System.currentTimeMillis();
         long until = Store.l(c, KEY_UNTIL, 0L);
@@ -72,6 +72,45 @@ public final class FocusStore {
             sb.append("। ").append(count).append("টা app blocked।");
         }
         return sb.toString();
+    }
+
+    /** English state line for the UI (Home / Focus screens). */
+    public static String stateEn(Context c) {
+        long now = System.currentTimeMillis();
+        long until = Store.l(c, KEY_UNTIL, 0L);
+        long passUntil = Store.l(c, KEY_PASS, 0L);
+        if (until <= now) return "Focus lock is off.";
+
+        String clock = new SimpleDateFormat("hh:mm a", Locale.US)
+                .format(new Date(until));
+        StringBuilder sb = new StringBuilder();
+        sb.append("Focus lock on — ").append(gapEn(until - now))
+                .append(" left (until ").append(clock).append(")");
+        if (passUntil > now) {
+            sb.append(", emergency pass ").append(gapEn(passUntil - now))
+                    .append(" left");
+        }
+        String blocked = Store.s(c, KEY_BLOCKED, "").trim();
+        if (blocked.isEmpty()) {
+            sb.append(". No blocked apps chosen — pick some below.");
+        } else {
+            int count = 0;
+            for (String p : blocked.split(",")) {
+                if (!p.trim().isEmpty()) count++;
+            }
+            sb.append(". ").append(count)
+                    .append(count == 1 ? " app blocked." : " apps blocked.");
+        }
+        return sb.toString();
+    }
+
+    private static String gapEn(long millis) {
+        long minutes = Math.max(1L, Math.round(millis / 60000.0));
+        if (minutes < 60) return minutes + (minutes == 1 ? " minute" : " minutes");
+        long h = minutes / 60;
+        long m = minutes % 60;
+        String hs = h + (h == 1 ? " hour" : " hours");
+        return m == 0 ? hs : hs + " " + m + (m == 1 ? " minute" : " minutes");
     }
 
     private static String gap(long millis) {

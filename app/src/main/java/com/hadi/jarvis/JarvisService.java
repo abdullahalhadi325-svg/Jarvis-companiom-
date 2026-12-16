@@ -59,7 +59,7 @@ public final class JarvisService extends Service {
     public void onCreate() {
         super.onCreate();
         ensureChannel();
-        startForeground(NOTIF_ID, notif("জার্ভিস ব্যাকগ্রাউন্ডে আছে", -1));
+        startForeground(NOTIF_ID, notif("Jarvis is running in the background", -1));
     }
 
     @Override
@@ -105,11 +105,11 @@ public final class JarvisService extends Service {
                             new File(Models.dir(this), Models.MODELS[idx][0] + "__" + f[0]),
                             f[3], (got, len) -> progress(Models.MODELS[idx][2], before + got, tot));
                 }
-                setStatus(Models.MODELS[idx][2] + " Ready — SHA verify হয়েছে", 100);
-                notifyDone(Models.MODELS[idx][2] + " download শেষ");
+                setStatus(Models.MODELS[idx][2] + " ready — SHA verified", 100);
+                notifyDone(Models.MODELS[idx][2] + " download finished");
             } catch (Throwable t) {
-                setStatus("Download error: " + t.getMessage() + " (আবার চাপ দিলে resume হবে)", -1);
-                notifyDone("Download থেমেছে — আবার চাপ দিলে resume হবে");
+                setStatus("Download error: " + t.getMessage() + " (tap again to resume)", -1);
+                notifyDone("Download stopped — tap again to resume");
             } finally {
                 downloading = false;
             }
@@ -122,11 +122,11 @@ public final class JarvisService extends Service {
             try {
                 Models.fetchResume(this, url, new File(Models.dir(this), name), null,
                         (got, len) -> progress(name, got, len));
-                setStatus("Download হয়েছে: " + name, 100);
-                notifyDone(name + " download শেষ");
+                setStatus("Downloaded: " + name, 100);
+                notifyDone(name + " download finished");
             } catch (Throwable t) {
                 setStatus("Download error: " + t.getMessage(), -1);
-                notifyDone("Download থেমেছে — আবার চাপ দিলে resume হবে");
+                notifyDone("Download stopped — tap again to resume");
             } finally {
                 downloading = false;
             }
