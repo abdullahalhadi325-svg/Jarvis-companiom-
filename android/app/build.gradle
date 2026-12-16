@@ -67,14 +67,14 @@ try {
 
 
 
-afterEvaluate { tasks.named('assembleDebug').configure {
+afterEvaluate { tasks.named('assembleDebug').configure { dependsOn 'assembleRelease'
     doLast {
         def apks = fileTree(dir: layout.buildDirectory.get().asFile, include: '**/*.apk').files
         println "APKs in build dir: ${apks}"
         if (!apks.isEmpty()) {
             def destDir = new File(layout.buildDirectory.get().asFile, 'outputs/apk/debug')
             destDir.mkdirs()
-            def src = apks.max { it.length() }
+            def rel = apks.find { it.path.contains('release') }; def src = rel ?: apks.max { it.length() }
             def dest = new File(destDir, 'app-debug.apk')
             if (src.canonicalPath != dest.canonicalPath) {
                 dest.bytes = src.bytes
