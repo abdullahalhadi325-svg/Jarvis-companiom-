@@ -62,13 +62,10 @@ public final class Perms {
         int grantedCount = 0;
         for (Row r : rows) if (r.granted) grantedCount++;
 
-        TextView head = Ui.text(a,
-                "Permissions — " + grantedCount + "/" + rows.size() + " দেওয়া আছে",
+        TextView head = Ui.text(a,"Permissions — " + grantedCount + "/" + rows.size() + " দেওয়া আছে",
                 16f, true);
         container.addView(head);
-        container.addView(Ui.mutedText(a,
-                "প্রতিটা permission তুমি নিজে Allow চাপলেই চালু হবে। "
-                        + "কোনটা কেন লাগে, পাশে লেখা আছে।", 13f));
+        container.addView(Ui.mutedText(a,"প্রতিটা permission তুমি নিজে Allow চাপলেই চালু হবে। "+ "কোনটা কেন লাগে, পাশে লেখা আছে।", 13f));
 
         Button refreshBtn = Ui.ghostButton(a, "↻ Refresh states",
                 new View.OnClickListener() {
@@ -91,8 +88,7 @@ public final class Perms {
             }
         }
         if (!missingRuntime.isEmpty()) {
-            Button all = Ui.button(a,
-                    "সব runtime permission একসাথে চাও (" + missingRuntime.size() + ")",
+            Button all = Ui.button(a,"সব runtime permission একসাথে চাও (" + missingRuntime.size() + ")",
                     new View.OnClickListener() {
                         @Override public void onClick(View v) {
                             a.requestPermissions(missingRuntime.toArray(
@@ -109,7 +105,7 @@ public final class Perms {
             TextView title = Ui.text(a, r.title, 15.5f, true);
             title.setLayoutParams(Ui.weight(1f));
             top.addView(title);
-            top.addView(Ui.chip(a, r.granted ? "✓ দেওয়া আছে" : "দেওয়া হয়নি",
+            top.addView(Ui.chip(a, r.granted ? " দেওয়া আছে" : "দেওয়া হয়নি",
                     r.granted));
             card.addView(top);
             card.addView(Ui.mutedText(a, r.why, 13f));
@@ -186,40 +182,31 @@ public final class Perms {
                 Manifest.permission.ACCESS_COARSE_LOCATION));
 
         if (Build.VERSION.SDK_INT >= 33) {
-            rows.add(runtime(a, "Photos & media", "Storage organizer-এর হিসাবের জন্য",
-                    "android.permission.READ_MEDIA_IMAGES",
-                    "android.permission.READ_MEDIA_VIDEO",
-                    "android.permission.READ_MEDIA_AUDIO"));
-            rows.add(runtime(a, "Notifications", "Reminder ও azan alert দেখাতে",
-                    "android.permission.POST_NOTIFICATIONS"));
+            rows.add(runtime(a, "Photos & media", "Storage organizer-এর হিসাবের জন্য","android.permission.READ_MEDIA_IMAGES","android.permission.READ_MEDIA_VIDEO","android.permission.READ_MEDIA_AUDIO"));
+            rows.add(runtime(a, "Notifications", "Reminder ও azan alert দেখাতে","android.permission.POST_NOTIFICATIONS"));
         } else {
             rows.add(runtime(a, "Storage", "Downloads / file organizer-এর জন্য",
                     Manifest.permission.READ_EXTERNAL_STORAGE));
         }
 
         // Special access ------------------------------------------------------
-        Row usage = new Row("Usage access",
-                "কোন app কত data/time খরচ করছে জানতে", hasUsageAccess(a));
+        Row usage = new Row("Usage access","কোন app কত data/time খরচ করছে জানতে", hasUsageAccess(a));
         usage.settings = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
         rows.add(usage);
 
-        Row a11y = new Row("Accessibility (Focus lock)",
-                "Focus চলাকালে blocked app আটকাতে", isAccessibilityOn(a));
+        Row a11y = new Row("Accessibility (Focus lock)","Focus চলাকালে blocked app আটকাতে", isAccessibilityOn(a));
         a11y.settings = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
         rows.add(a11y);
 
-        Row notif = new Row("Notification access",
-                "Notification digest বানাতে", isNotificationListenerOn(a));
+        Row notif = new Row("Notification access","Notification digest বানাতে", isNotificationListenerOn(a));
         if (Build.VERSION.SDK_INT >= 22) {
-            notif.settings = new Intent(
-                    "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
+            notif.settings = new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
         } else {
             notif.settings = new Intent(Settings.ACTION_SETTINGS);
         }
         rows.add(notif);
 
-        Row overlay = new Row("Draw over other apps",
-                "অন্য app-এর উপর Jarvis bubble / alert দেখাতে",
+        Row overlay = new Row("Draw over other apps","অন্য app-এর উপর Jarvis bubble / alert দেখাতে",
                 Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(a));
         if (Build.VERSION.SDK_INT >= 23) {
             overlay.settings = new Intent(
@@ -235,10 +222,8 @@ public final class Perms {
                         a.getSystemService(Context.ALARM_SERVICE);
                 exact = am != null && am.canScheduleExactAlarms();
             } catch (Exception ignored) {}
-            Row alarm = new Row("Exact alarms",
-                    "Reminder / azan ঠিক মিনিটে বাজাতে", exact);
-            alarm.settings = new Intent(
-                    "android.settings.REQUEST_SCHEDULE_EXACT_ALARM",
+            Row alarm = new Row("Exact alarms","Reminder / azan ঠিক মিনিটে বাজাতে", exact);
+            alarm.settings = new Intent("android.settings.REQUEST_SCHEDULE_EXACT_ALARM",
                     Uri.parse("package:" + pkg));
             rows.add(alarm);
         }
@@ -251,8 +236,7 @@ public final class Perms {
                 batteryOk = pm.isIgnoringBatteryOptimizations(pkg);
             }
         } catch (Exception ignored) {}
-        Row battery = new Row("Battery optimization off",
-                "Wake word ও reminder যেন ঘুমিয়ে না পড়ে", batteryOk);
+        Row battery = new Row("Battery optimization off","Wake word ও reminder যেন ঘুমিয়ে না পড়ে", batteryOk);
         if (Build.VERSION.SDK_INT >= 23) {
             battery.settings = new Intent(
                     Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
@@ -265,10 +249,8 @@ public final class Perms {
             try {
                 allFiles = Environment.isExternalStorageManager();
             } catch (Exception ignored) {}
-            Row files = new Row("All files access (optional)",
-                    "Downloads-এর পুরো হিসাবের জন্য — না দিলেও চলবে", allFiles);
-            files.settings = new Intent(
-                    "android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",
+            Row files = new Row("All files access (optional)","Downloads-এর পুরো হিসাবের জন্য — না দিলেও চলবে", allFiles);
+            files.settings = new Intent("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",
                     Uri.parse("package:" + pkg));
             rows.add(files);
         }

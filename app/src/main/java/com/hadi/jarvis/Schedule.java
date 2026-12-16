@@ -85,7 +85,7 @@ public final class Schedule {
         StringBuilder sb = new StringBuilder("⏰ Reminders:\n");
         SimpleDateFormat fmt = new SimpleDateFormat("EEE dd MMM, hh:mm a", Locale.US);
         for (Item it : keep) {
-            sb.append(it.trigger > now ? "• " : "✓ ")
+            sb.append(it.trigger > now ? "• " : " ")
                     .append(fmt.format(new Date(it.trigger)))
                     .append(" — ").append(it.title);
             if (it.trigger > now) {
@@ -145,12 +145,10 @@ public final class Schedule {
                     am.set(AlarmManager.RTC_WAKEUP, triggerMillis, pi);
                 }
                 if (tellUser) {
-                    Toast.makeText(a,
-                            "Exact alarm permission দিলে reminder ঠিক সময়ে বাজবে।",
+                    Toast.makeText(a,"Exact alarm permission দিলে reminder ঠিক সময়ে বাজবে।",
                             Toast.LENGTH_LONG).show();
                     try {
-                        Intent i = new Intent(
-                                "android.settings.REQUEST_SCHEDULE_EXACT_ALARM",
+                        Intent i = new Intent("android.settings.REQUEST_SCHEDULE_EXACT_ALARM",
                                 Uri.parse("package:" + a.getPackageName()));
                         a.startActivity(i);
                     } catch (Exception e) {

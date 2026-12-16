@@ -68,8 +68,7 @@ public final class Reflex {
         try {
             if (dispatch(a, input, q, wrapped)) return;
         } catch (Exception e) {
-            wrapped.reply("ওটা করতে গিয়ে আটকে গেলাম ("
-                    + e.getClass().getSimpleName() + ")। আবার বলো তো।");
+            wrapped.reply("ওটা করতে গিয়ে আটকে গেলাম ("+ e.getClass().getSimpleName() + ")। আবার বলো তো।");
             return;
         }
 
@@ -77,38 +76,24 @@ public final class Reflex {
         try {
             Backend.escalate(a, input, wrapped);
         } catch (Throwable t) {
-            wrapped.reply("এটা আমার on-device reflex-এ নেই, আর brain-এর "
-                    + "সাথেও এখন যোগাযোগ হচ্ছে না। একটু পরে আবার বলো, "
-                    + "অথবা \"help\" লিখলে আমি যা যা পারি দেখিয়ে দিচ্ছি।");
+            wrapped.reply("এটা আমার on-device reflex-এ নেই, আর brain-এর "+ "সাথেও এখন যোগাযোগ হচ্ছে না। একটু পরে আবার বলো, "+ "অথবা \"help\" লিখলে আমি যা যা পারি দেখিয়ে দিচ্ছি।");
         }
     }
 
     /** @return true if handled locally. */
     private static boolean dispatch(Activity a, String input, String q, Cb cb) {
         // Greetings / help -----------------------------------------------------
-        if (isAny(q, "hi", "hello", "hey", "assalamu alaikum", "salam",
-                "আসসালামু আলাইকুম", "হাই", "হ্যালো")) {
+        if (isAny(q, "hi", "hello", "hey", "assalamu alaikum", "salam","আসসালামু আলাইকুম", "হাই", "হ্যালো")) {
             cb.reply("ওয়ালাইকুম আসসালাম, Hadi। বলো, কী করবো?");
             return true;
         }
-        if (containsAny(q, "help", "ki ki paro", "কী কী পারো", "কি কি পারো",
-                "তুমি কী পারো")) {
-            cb.reply("আমি on-device যা পারি:\n"
-                    + "• \"open YouTube\" / \"ফেসবুক খোলো\" — app খোলা\n"
-                    + "• \"torch on/off\" — টর্চ\n"
-                    + "• \"battery\", \"storage\", \"usage\", \"device\" — ফোনের হিসাব\n"
-                    + "• \"কয়টা বাজে\", \"আজকের তারিখ\", \"নামাজের সময়\"\n"
-                    + "• \"remind me in 10 minutes to drink water\" — reminder\n"
-                    + "• \"call <নাম>\" — contact-কে call\n"
-                    + "• \"focus 25 minutes\" / \"focus off\" / \"emergency pass\"\n"
-                    + "• \"notifications\", \"contacts\", \"organizer\"\n"
-                    + "এর বাইরের সবকিছু brain-এর কাছে যাবে।");
+        if (containsAny(q, "help", "ki ki paro", "কী কী পারো", "কি কি পারো","তুমি কী পারো")) {
+            cb.reply("আমি on-device যা পারি:\n"+ "• \"open YouTube\" / \"ফেসবুক খোলো\" — app খোলা\n"+ "• \"torch on/off\" — টর্চ\n"+ "• \"battery\", \"storage\", \"usage\", \"device\" — ফোনের হিসাব\n"+ "• \"কয়টা বাজে\", \"আজকের তারিখ\", \"নামাজের সময়\"\n"+ "• \"remind me in 10 minutes to drink water\" — reminder\n"+ "• \"call <নাম>\" — contact-কে call\n"+ "• \"focus 25 minutes\" / \"focus off\" / \"emergency pass\"\n"+ "• \"notifications\", \"contacts\", \"organizer\"\n"+ "এর বাইরের সবকিছু brain-এর কাছে যাবে।");
             return true;
         }
 
         // Torch ------------------------------------------------------------------
-        if (containsAny(q, "torch", "flashlight", "টর্চ", "লাইট জ্বালাও",
-                "লাইট জালাও", "লাইট বন্ধ")) {
+        if (containsAny(q, "torch", "flashlight", "টর্চ", "লাইট জ্বালাও","লাইট জালাও", "লাইট বন্ধ")) {
             boolean wantOn;
             if (containsAny(q, "off", "bondho", "বন্ধ", "নিভাও", "নেভাও")) {
                 wantOn = false;
@@ -128,8 +113,7 @@ public final class Reflex {
                 cb.reply("Wake word বন্ধ করে দিলাম।");
             } else {
                 WakeService.start(a);
-                cb.reply("Wake word চালু — \"Jarvis\" বললেই শুনবো। "
-                        + "Mic permission দেওয়া না থাকলে Permissions থেকে দাও।");
+                cb.reply("Wake word চালু — \"Jarvis\" বললেই শুনবো। "+ "Mic permission দেওয়া না থাকলে Permissions থেকে দাও।");
             }
             return true;
         }
@@ -150,8 +134,7 @@ public final class Reflex {
             Integer mins = parseMinutes(q);
             if (mins != null && mins > 0) {
                 FocusStore.set(a, System.currentTimeMillis() + mins * 60_000L);
-                cb.reply("Focus lock চালু — " + mins + " মিনিট। "
-                        + FocusStore.state(a));
+                cb.reply("Focus lock চালু — " + mins + " মিনিট। "+ FocusStore.state(a));
                 return true;
             }
             cb.reply(FocusStore.state(a)
@@ -160,26 +143,22 @@ public final class Reflex {
         }
 
         // Reminder list (before create, since it also contains "remind") ------------
-        if (containsAny(q, "reminder list", "reminders", "আমার reminder",
-                "reminder dekhao", "reminder দেখাও")) {
+        if (containsAny(q, "reminder list", "reminders", "আমার reminder","reminder dekhao", "reminder দেখাও")) {
             cb.reply(Schedule.text(a));
             return true;
         }
 
         // Reminder ---------------------------------------------------------------------
-        if (containsAny(q, "remind", "reminder", "mone koriye", "মনে করিয়ে",
-                "মনে করাইয়া", "রিমাইন্ডার")) {
+        if (containsAny(q, "remind", "reminder", "mone koriye", "মনে করিয়ে","মনে করাইয়া", "রিমাইন্ডার")) {
             cb.reply(makeReminder(a, input, q));
             return true;
         }
 
         // Prayer -------------------------------------------------------------------------
-        if (containsAny(q, "prayer", "namaz", "azan", "নামাজ", "আজান",
-                "ফজর", "মাগরিব", "এশা")) {
+        if (containsAny(q, "prayer", "namaz", "azan", "নামাজ", "আজান","ফজর", "মাগরিব", "এশা")) {
             double[] ll = latLon(a);
             Calendar now = Calendar.getInstance();
-            cb.reply("🕌 আজকের নামাজের সময়:\n"
-                    + Prayer.summary(ll[0], ll[1], now).replace(" · ", "\n")
+            cb.reply(" আজকের নামাজের সময়:\n"+ Prayer.summary(ll[0], ll[1], now).replace(" · ", "\n")
                     + "\nপরের নামাজ: " + Prayer.next(ll[0], ll[1], now));
             return true;
         }
@@ -197,8 +176,7 @@ public final class Reflex {
             cb.reply(firstLines(DeviceInfo.summary(a), 2));
             return true;
         }
-        if (containsAny(q, "storage", "space", "স্টোরেজ", "জায়গা কত",
-                "মেমোরি কত")) {
+        if (containsAny(q, "storage", "space", "স্টোরেজ", "জায়গা কত","মেমোরি কত")) {
             cb.reply(storageAnswer(a));
             return true;
         }
@@ -210,30 +188,25 @@ public final class Reflex {
             cb.reply(JarvisNotificationListenerService.digestText(a));
             return true;
         }
-        if (containsAny(q, "organizer", "duplicate", "ডুপ্লিকেট", "file sajao",
-                "ফাইল সাজাও")) {
+        if (containsAny(q, "organizer", "duplicate", "ডুপ্লিকেট", "file sajao","ফাইল সাজাও")) {
             cb.reply(DeviceInfo.organizer(a));
             return true;
         }
-        if (q.equals("contacts") || containsAny(q, "contact list",
-                "কন্টাক্ট লিস্ট", "contacts dekhao")) {
+        if (q.equals("contacts") || containsAny(q, "contact list","কন্টাক্ট লিস্ট", "contacts dekhao")) {
             cb.reply(DeviceInfo.contacts(a));
             return true;
         }
-        if (containsAny(q, "device", "phone info", "ফোনের অবস্থা",
-                "summary", "সামারি")) {
+        if (containsAny(q, "device", "phone info", "ফোনের অবস্থা","summary", "সামারি")) {
             cb.reply(DeviceInfo.summary(a));
             return true;
         }
         // Date / time -------------------------------------------------------------------------
-        if (containsAny(q, "date", "tarikh", "তারিখ", "আজ কী বার",
-                "আজ কি বার", "কোন দিন")) {
+        if (containsAny(q, "date", "tarikh", "তারিখ", "আজ কী বার","আজ কি বার", "কোন দিন")) {
             cb.reply("আজ " + new SimpleDateFormat("EEEE, dd MMMM yyyy",
                     Locale.US).format(new Date()) + "।");
             return true;
         }
-        if (containsAny(q, "time", "koyta baje", "কয়টা বাজে", "সময় কত",
-                "এখন কয়টা")) {
+        if (containsAny(q, "time", "koyta baje", "কয়টা বাজে", "সময় কত","এখন কয়টা")) {
             cb.reply("এখন " + new SimpleDateFormat("hh:mm a", Locale.US)
                     .format(new Date()) + " বাজে।");
             return true;
@@ -247,8 +220,7 @@ public final class Reflex {
                 cb.reply(result);
                 return true;
             }
-            cb.reply("\"" + appQuery + "\" নামে কোনো app পেলাম না, Hadi। "
-                    + "নামটা আরেকবার ঠিক করে বলো।");
+            cb.reply("\"" + appQuery + "\" নামে কোনো app পেলাম না, Hadi। "+ "নামটা আরেকবার ঠিক করে বলো।");
             return true;
         }
 
@@ -297,13 +269,11 @@ public final class Reflex {
     }
 
     private static String appQueryOf(String input, String q) {
-        String[] prefixes = {"open ", "launch ", "start ", "run ",
-                "খোলো ", "চালু করো ", "ওপেন করো "};
+        String[] prefixes = {"open ", "launch ", "start ", "run ","খোলো ", "চালু করো ", "ওপেন করো "};
         for (String p : prefixes) {
             if (q.startsWith(p)) return input.substring(p.length()).trim();
         }
-        String[] suffixes = {" খোলো", " চালু করো", " ওপেন করো",
-                " kholo", " chalu koro", " open koro"};
+        String[] suffixes = {" খোলো", " চালু করো", " ওপেন করো"," kholo", " chalu koro", " open koro"};
         for (String s : suffixes) {
             if (q.endsWith(s)) {
                 return input.substring(0, input.length() - s.length()).trim();
@@ -433,8 +403,7 @@ public final class Reflex {
         if (p.equals(key)) return 100;
         if (l.startsWith(key)) return 80;
         if (l.contains(key)) return 60;
-        // Last package segment, e.g. "katana" / "youtube"
-        String last = p.substring(p.lastIndexOf('.') + 1);
+        // Last package segment, e.g. "katana" / "youtube"String last = p.substring(p.lastIndexOf('.') + 1);
         if (last.equals(key)) return 70;
         if (p.contains(key)) return 40;
         // Word-wise: "google maps" query vs "Maps" label etc.
@@ -485,8 +454,7 @@ public final class Reflex {
                 if (flash != null && flash) {
                     cm.setTorchMode(id, on);
                     torchOn = on;
-                    return on ? "টর্চ জ্বালিয়ে দিলাম। 🔦"
-                            : "টর্চ বন্ধ করে দিলাম।";
+                    return on ? "টর্চ জ্বালিয়ে দিলাম। ": "টর্চ বন্ধ করে দিলাম।";
                 }
             }
             return "এই ফোনে flash/torch পাওয়া যায়নি।";
@@ -503,23 +471,20 @@ public final class Reflex {
     private static String makeReminder(Activity a, String input, String q) {
         Integer mins = parseMinutes(q);
         if (mins == null || mins <= 0) {
-            return "কত মিনিট পরে মনে করিয়ে দেবো, Hadi? "
-                    + "যেমন: \"remind me in 10 minutes to drink water\"।";
+            return "কত মিনিট পরে মনে করিয়ে দেবো, Hadi? "+ "যেমন: \"remind me in 10 minutes to drink water\"।";
         }
         String title = reminderTitle(input, q);
         long when = System.currentTimeMillis() + mins * 60_000L;
         long id = Schedule.add(a, title, when);
         if (id < 0) return "Reminder set করা যায়নি — সময়টা ঠিক করে বলো।";
-        return "ঠিক আছে, " + mins + " মিনিট পরে ("
-                + new SimpleDateFormat("hh:mm a", Locale.US).format(new Date(when))
+        return "ঠিক আছে, " + mins + " মিনিট পরে ("+ new SimpleDateFormat("hh:mm a", Locale.US).format(new Date(when))
                 + ") মনে করিয়ে দেবো: " + title;
     }
 
     /** "10 minutes", "2 hours", "১০ মিনিট", "10 minute pore" -> minutes. */
     static Integer parseMinutes(String q) {
         String s = bnDigitsToAscii(q);
-        Matcher m = Pattern.compile(
-                "(\\d+)\\s*(hours?|hrs?|ghonta|ঘণ্টা|ঘন্টা)").matcher(s);
+        Matcher m = Pattern.compile("(\\d+)\\s*(hours?|hrs?|ghonta|ঘণ্টা|ঘন্টা)").matcher(s);
         if (m.find()) {
             try { return Integer.parseInt(m.group(1)) * 60; }
             catch (NumberFormatException ignored) {}
@@ -541,8 +506,7 @@ public final class Reflex {
 
     private static String reminderTitle(String input, String q) {
         String s = input.trim();
-        // "... to drink water" / "... for medicine"
-        Matcher m = Pattern.compile("(?i)\\b(?:to|for)\\s+(.+)$").matcher(s);
+        // "... to drink water" / "... for medicine"Matcher m = Pattern.compile("(?i)\\b(?:to|for)\\s+(.+)$").matcher(s);
         if (m.find() && !m.group(1).trim().isEmpty()
                 && !m.group(1).trim().equalsIgnoreCase("me")) {
             String t = m.group(1).trim();
@@ -583,8 +547,7 @@ public final class Reflex {
 
         if (a.checkSelfPermission(Manifest.permission.READ_CONTACTS)
                 != PackageManager.PERMISSION_GRANTED) {
-            return "Contact খুঁজতে Contacts permission লাগবে — "
-                    + "Permissions থেকে দিয়ে আবার বলো।";
+            return "Contact খুঁজতে Contacts permission লাগবে — "+ "Permissions থেকে দিয়ে আবার বলো।";
         }
 
         String bestName = null;
@@ -644,10 +607,7 @@ public final class Reflex {
                     : Intent.ACTION_DIAL,
                     Uri.parse("tel:" + Uri.encode(number)));
             a.startActivity(i);
-            return canCall ? who + "-কে call করছি… 📞"
-                    : who + "-এর নম্বর dialer-এ তুলে দিলাম — "
-                            + "call button চাপলেই যাবে। "
-                            + "(সরাসরি call চাইলে Phone permission দাও।)";
+            return canCall ? who + "-কে call করছি… ": who + "-এর নম্বর dialer-এ তুলে দিলাম — "+ "call button চাপলেই যাবে। "+ "(সরাসরি call চাইলে Phone permission দাও।)";
         } catch (Exception e) {
             return "Call করা যায়নি — dialer পাওয়া যাচ্ছে না।";
         }

@@ -51,7 +51,7 @@ public final class DeviceInfo {
     // =========================================================================
     public static String summary(Context c) {
         StringBuilder sb = new StringBuilder();
-        sb.append("📱 ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
+        sb.append(" ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
                 .append(" · Android ").append(Build.VERSION.RELEASE)
                 .append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
 
@@ -68,7 +68,7 @@ public final class DeviceInfo {
                 int voltage = bat.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
                 int health = bat.getIntExtra(BatteryManager.EXTRA_HEALTH, 0);
                 int pct = (level >= 0 && scale > 0) ? Math.round(level * 100f / scale) : -1;
-                sb.append("🔋 Battery: ").append(pct >= 0 ? pct + "%" : "জানা যায়নি");
+                sb.append(" Battery: ").append(pct >= 0 ? pct + "%" : "জানা যায়নি");
                 if (status == BatteryManager.BATTERY_STATUS_CHARGING) sb.append(" · charging");
                 else if (status == BatteryManager.BATTERY_STATUS_FULL) sb.append(" · full");
                 else if (status == BatteryManager.BATTERY_STATUS_DISCHARGING) sb.append(" · discharging");
@@ -83,15 +83,15 @@ public final class DeviceInfo {
             if (bm != null && Build.VERSION.SDK_INT >= 21) {
                 long ua = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
                 if (ua != Long.MIN_VALUE && ua != 0) {
-                    sb.append(String.format(Locale.US, "   current: %.0f mA%n", ua / 1000f));
+                    sb.append(String.format(Locale.US, "current: %.0f mA%n", ua / 1000f));
                 }
             }
         } catch (Exception e) {
-            sb.append("🔋 Battery: পড়া যায়নি\n");
+            sb.append(" Battery: পড়া যায়নি\n");
         }
 
         // Storage (internal data partition + shared storage if different)
-        sb.append("💾 Storage: ").append(storageLine(Environment.getDataDirectory()));
+        sb.append(" Storage: ").append(storageLine(Environment.getDataDirectory()));
         try {
             File ext = Environment.getExternalStorageDirectory();
             if (ext != null && !ext.getAbsolutePath()
@@ -107,7 +107,7 @@ public final class DeviceInfo {
             if (am != null) {
                 ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
                 am.getMemoryInfo(mi);
-                sb.append("🧠 RAM: ").append(human(mi.availMem)).append(" free / ")
+                sb.append(" RAM: ").append(human(mi.availMem)).append(" free / ")
                         .append(human(mi.totalMem)).append(" total");
                 if (mi.lowMemory) sb.append(" · LOW MEMORY");
                 sb.append('\n');
@@ -115,12 +115,12 @@ public final class DeviceInfo {
         } catch (Exception ignored) {}
 
         // CPU + uptime
-        sb.append("⚙️ CPU cores: ").append(Runtime.getRuntime().availableProcessors())
+        sb.append(" CPU cores: ").append(Runtime.getRuntime().availableProcessors())
                 .append(" · uptime: ").append(duration(SystemClock.elapsedRealtime()))
                 .append('\n');
 
         // Network
-        sb.append("🌐 Network: ").append(networkLine(c));
+        sb.append(" Network: ").append(networkLine(c));
         return sb.toString();
     }
 
@@ -227,20 +227,19 @@ public final class DeviceInfo {
                         monthAgo, now);
                 long[] mobMon = deviceTotals(nsm, ConnectivityManager.TYPE_MOBILE,
                         monthAgo, now);
-                sb.append("📶 গত ২৪ ঘণ্টা — Wi-Fi: ").append(human(wifiDay[0] + wifiDay[1]))
+                sb.append(" গত ২৪ ঘণ্টা — Wi-Fi: ").append(human(wifiDay[0] + wifiDay[1]))
                         .append(" (↓").append(human(wifiDay[0]))
                         .append(" ↑").append(human(wifiDay[1])).append(")")
                         .append(" · Mobile: ").append(human(mobDay[0] + mobDay[1]))
                         .append(" (↓").append(human(mobDay[0]))
                         .append(" ↑").append(human(mobDay[1])).append(")\n");
-                sb.append("📶 গত ৩০ দিন — Wi-Fi: ").append(human(wifiMon[0] + wifiMon[1]))
+                sb.append(" গত ৩০ দিন — Wi-Fi: ").append(human(wifiMon[0] + wifiMon[1]))
                         .append(" · Mobile: ").append(human(mobMon[0] + mobMon[1]))
                         .append('\n');
             } catch (SecurityException e) {
-                sb.append("📶 Data usage পড়তে Usage access permission লাগবে "
-                        + "(Permissions থেকে দাও)।\n");
+                sb.append(" Data usage পড়তে Usage access permission লাগবে "+ "(Permissions থেকে দাও)।\n");
             } catch (Exception e) {
-                sb.append("📶 Data usage পড়া যায়নি: ")
+                sb.append(" Data usage পড়া যায়নি: ")
                         .append(e.getClass().getSimpleName()).append('\n');
             }
         }
@@ -263,8 +262,7 @@ public final class DeviceInfo {
                     }
                 }
                 if (fg.isEmpty()) {
-                    sb.append("\n⏱️ App usage: কোনো data নেই — Usage access "
-                            + "permission দেওয়া আছে তো?\n");
+                    sb.append("\n⏱ App usage: কোনো data নেই — Usage access "+ "permission দেওয়া আছে তো?\n");
                 } else {
                     List<Map.Entry<String, Long>> rows =
                             new ArrayList<>(fg.entrySet());
@@ -274,11 +272,11 @@ public final class DeviceInfo {
                             return Long.compare(b.getValue(), a.getValue());
                         }
                     });
-                    sb.append("\n⏱️ গত ২৪ ঘণ্টায় সবচেয়ে বেশি ব্যবহৃত app:\n");
+                    sb.append("\n⏱ গত ২৪ ঘণ্টায় সবচেয়ে বেশি ব্যবহৃত app:\n");
                     int shown = 0;
                     for (Map.Entry<String, Long> r : rows) {
                         if (shown++ >= 10) break;
-                        sb.append("  ").append(shown).append(". ")
+                        sb.append("").append(shown).append(". ")
                                 .append(appLabel(c, r.getKey()))
                                 .append(" — ").append(duration(r.getValue()))
                                 .append('\n');
@@ -286,7 +284,7 @@ public final class DeviceInfo {
                 }
             }
         } catch (Exception e) {
-            sb.append("\n⏱️ App usage পড়া যায়নি।\n");
+            sb.append("\n⏱ App usage পড়া যায়নি।\n");
         }
 
         // Per-app network, last 24h (wifi + mobile merged)
@@ -306,12 +304,12 @@ public final class DeviceInfo {
                                     return Long.compare(b.getValue(), a.getValue());
                                 }
                             });
-                    sb.append("\n📊 গত ২৪ ঘণ্টায় data খরচ (app অনুযায়ী):\n");
+                    sb.append("\n গত ২৪ ঘণ্টায় data খরচ (app অনুযায়ী):\n");
                     int shown = 0;
                     for (Map.Entry<Integer, Long> r : rows) {
                         if (r.getValue() <= 0) continue;
                         if (shown++ >= 10) break;
-                        sb.append("  ").append(shown).append(". ")
+                        sb.append("").append(shown).append(". ")
                                 .append(uidLabel(c, r.getKey()))
                                 .append(" — ").append(human(r.getValue()))
                                 .append('\n');
@@ -395,8 +393,7 @@ public final class DeviceInfo {
                     String number = cur.getString(1);
                     if (name == null) name = "(নাম নেই)";
                     if (number == null) number = "";
-                    String key = name.toLowerCase(Locale.US) + "|"
-                            + number.replaceAll("[^0-9+]", "");
+                    String key = name.toLowerCase(Locale.US) + "|"+ number.replaceAll("[^0-9+]", "");
                     if (!seen.add(key)) continue;
                     count++;
                     if (count <= 200) {
@@ -414,8 +411,7 @@ public final class DeviceInfo {
             if (cur != null) cur.close();
         }
         if (count == 0) return "কোনো contact পাওয়া যায়নি।";
-        String head = "👥 মোট " + count + "টা contact"
-                + (count > 200 ? " (প্রথম ২০০টা দেখাচ্ছি)" : "") + ":\n";
+        String head = " মোট " + count + "টা contact"+ (count > 200 ? " (প্রথম ২০০টা দেখাচ্ছি)" : "") + ":\n";
         return head + sb.toString().trim();
     }
 
@@ -437,15 +433,11 @@ public final class DeviceInfo {
         Set<String> seen = new HashSet<>();
 
         // MediaStore collections
-        collectMedia(c, MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                "Images", sb, all, seen);
-        collectMedia(c, MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                "Videos", sb, all, seen);
-        collectMedia(c, MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                "Audio", sb, all, seen);
+        collectMedia(c, MediaStore.Images.Media.EXTERNAL_CONTENT_URI,"Images", sb, all, seen);
+        collectMedia(c, MediaStore.Video.Media.EXTERNAL_CONTENT_URI,"Videos", sb, all, seen);
+        collectMedia(c, MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,"Audio", sb, all, seen);
         if (Build.VERSION.SDK_INT >= 29) {
-            collectMedia(c, MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-                    "Downloads (MediaStore)", sb, all, seen);
+            collectMedia(c, MediaStore.Downloads.EXTERNAL_CONTENT_URI,"Downloads (MediaStore)", sb, all, seen);
         }
 
         // Downloads folder on disk (works when storage access allows)
@@ -473,17 +465,14 @@ public final class DeviceInfo {
             }
         } catch (Exception ignored) {}
         if (dlFiles > 0) {
-            sb.append("📥 Downloads folder: ").append(dlFiles).append("টা file, ")
+            sb.append(" Downloads folder: ").append(dlFiles).append("টা file, ")
                     .append(human(dlBytes)).append('\n');
         } else {
-            sb.append("📥 Downloads folder সরাসরি পড়া যায়নি "
-                    + "(storage permission / scoped storage) — "
-                    + "উপরের MediaStore হিসাবটাই ভরসা।\n");
+            sb.append(" Downloads folder সরাসরি পড়া যায়নি "+ "(storage permission / scoped storage) — "+ "উপরের MediaStore হিসাবটাই ভরসা।\n");
         }
 
         if (all.isEmpty()) {
-            sb.append("\nকোনো file-এর হিসাব পাওয়া যায়নি। "
-                    + "Storage permission দিলে আরও ভালো হিসাব পাবো।");
+            sb.append("\nকোনো file-এর হিসাব পাওয়া যায়নি। "+ "Storage permission দিলে আরও ভালো হিসাব পাবো।");
             return sb.toString().trim();
         }
 
@@ -494,11 +483,11 @@ public final class DeviceInfo {
                 return Long.compare(b.size, a.size);
             }
         });
-        sb.append("\n🐘 সবচেয়ে বড় file:\n");
+        sb.append("\n সবচেয়ে বড় file:\n");
         int shown = 0;
         for (FileRow r : bySize) {
             if (shown++ >= 10) break;
-            sb.append("  ").append(r.name).append(" — ").append(human(r.size))
+            sb.append("").append(r.name).append(" — ").append(human(r.size))
                     .append(" (").append(r.where).append(")\n");
         }
 
@@ -523,20 +512,20 @@ public final class DeviceInfo {
             }
         }
         if (dupes.isEmpty()) {
-            sb.append("\n♻️ Duplicate (একই নাম + একই size) পাওয়া যায়নি।");
+            sb.append("\n Duplicate (একই নাম + একই size) পাওয়া যায়নি।");
         } else {
             Collections.sort(dupes, new Comparator<List<FileRow>>() {
                 @Override public int compare(List<FileRow> a, List<FileRow> b) {
                     return Long.compare(b.get(0).size, a.get(0).size);
                 }
             });
-            sb.append("\n♻️ সম্ভাব্য duplicate: ").append(dupes.size())
+            sb.append("\n সম্ভাব্য duplicate: ").append(dupes.size())
                     .append("টা group, বাড়তি প্রায় ").append(human(wasted))
                     .append(" জায়গা খাচ্ছে:\n");
             int dShown = 0;
             for (List<FileRow> g : dupes) {
                 if (dShown++ >= 15) break;
-                sb.append("  ").append(g.get(0).name).append(" ×").append(g.size())
+                sb.append("").append(g.get(0).name).append(" ×").append(g.size())
                         .append(" — প্রতিটা ").append(human(g.get(0).size))
                         .append(" (");
                 for (int k = 0; k < g.size(); k++) {
@@ -581,13 +570,13 @@ public final class DeviceInfo {
                     }
                 }
             }
-            sb.append("🗂️ ").append(label).append(": ").append(count)
+            sb.append(" ").append(label).append(": ").append(count)
                     .append("টা, ").append(human(bytes)).append('\n');
         } catch (SecurityException e) {
-            sb.append("🗂️ ").append(label)
+            sb.append(" ").append(label)
                     .append(": permission নেই, পড়া যায়নি।\n");
         } catch (Exception e) {
-            sb.append("🗂️ ").append(label).append(": পড়া যায়নি।\n");
+            sb.append(" ").append(label).append(": পড়া যায়নি।\n");
         } finally {
             if (cur != null) cur.close();
         }

@@ -11,13 +11,9 @@ import java.util.Locale;
  */
 public final class Prayer {
 
-    public static final String[] NAMES = {
-            "Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"
-    };
+    public static final String[] NAMES = {"Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"};
 
-    public static final String[] NAMES_BN = {
-            "ফজর", "সূর্যোদয়", "যোহর", "আসর", "মাগরিব", "এশা"
-    };
+    public static final String[] NAMES_BN = {"ফজর", "সূর্যোদয়", "যোহর", "আসর", "মাগরিব", "এশা"};
 
     private static final double FAJR_ANGLE = 18.0;   // Karachi
     private static final double ISHA_ANGLE = 18.0;   // Karachi

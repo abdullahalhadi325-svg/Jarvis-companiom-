@@ -12,16 +12,12 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * Keeps a deduped digest of incoming notifications in Store "notifDigest"
- * (newest first, max 50 lines) so Jarvis can answer "কী কী notification
+ * Keeps a deduped digest of incoming notifications in Store "notifDigest"* (newest first, max 50 lines) so Jarvis can answer "কী কী notification
  * আসছে?" without Hadi opening every app. Own notifications, group
  * summaries and empty/ongoing system noise are skipped.
  *
  * Manifest:
- *   <service android:name=".JarvisNotificationListenerService"
- *       android:exported="true"
- *       android:label="Jarvis Notifications"
- *       android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+ *   <service android:name=".JarvisNotificationListenerService"*       android:exported="true"*       android:label="Jarvis Notifications"*       android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
  *     <intent-filter>
  *       <action android:name="android.service.notification.NotificationListenerService"/>
  *     </intent-filter>
@@ -134,9 +130,8 @@ public final class JarvisNotificationListenerService
     public static String digestText(android.content.Context c) {
         String d = Store.s(c, KEY_DIGEST, "");
         if (d.trim().isEmpty()) {
-            return "কোনো notification জমা হয়নি। Notification access চালু আছে তো? "
-                    + "Permissions থেকে check করো।";
+            return "কোনো notification জমা হয়নি। Notification access চালু আছে তো? "+ "Permissions থেকে check করো।";
         }
-        return "🔔 সাম্প্রতিক notifications:\n" + d;
+        return " সাম্প্রতিক notifications:\n" + d;
     }
 }

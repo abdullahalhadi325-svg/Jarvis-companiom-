@@ -27,13 +27,13 @@ public final class Ui {
     private Ui() {}
 
     // ---- Brand constants (theme-independent accents) -----------------------
-    public static final int ACCENT = 0xFF2DD4BF;      // teal
-    public static final int ACCENT_2 = 0xFF818CF8;    // indigo
-    public static final int ACCENT_3 = 0xFFF472B6;    // pink, sparing use
-    public static final int SUCCESS = 0xFF34D399;
-    public static final int WARNING = 0xFFFBBF24;
-    public static final int DANGER = 0xFFF87171;
-    public static final int ON_ACCENT = 0xFF06251F;
+    public static final int ACCENT = 0xFF0F766E;      // one calm teal accent
+    public static final int ACCENT_2 = 0xFF0F766E;
+    public static final int ACCENT_3 = 0xFF0F766E;
+    public static final int SUCCESS = 0xFF15803D;
+    public static final int WARNING = 0xFFB45309;
+    public static final int DANGER = 0xFFB91C1C;
+    public static final int ON_ACCENT = 0xFFFFFFFF;
 
     /** Palette snapshot for callers that prefer a struct over methods. */
     public static final class Colors {
@@ -45,15 +45,15 @@ public final class Ui {
         Colors(Context c) {
             dark = isDark(c);
             if (dark) {
-                bgTop = 0xFF0B1226; bgMid = 0xFF0A1F2E; bgBottom = 0xFF071018;
-                surface = 0x2EFFFFFF; surfaceStrong = 0x47FFFFFF; stroke = 0x40FFFFFF;
-                text = 0xFFF4F7FA; muted = 0xB8C7D4E0; faint = 0x8A9DB2C4;
-                inputFill = 0x26000000; navFill = 0xD9142233;
+                bgTop = 0xFF111111; bgMid = 0xFF111111; bgBottom = 0xFF111111;
+                surface = 0xFF1C1C1E; surfaceStrong = 0xFF1C1C1E; stroke = 0xFF2C2C2E;
+                text = 0xFFF5F5F4; muted = 0xFFA8A29E; faint = 0xFF78716C;
+                inputFill = 0xFF262626; navFill = 0xFF1C1C1E;
             } else {
-                bgTop = 0xFFE8F4F1; bgMid = 0xFFE3EAFB; bgBottom = 0xFFF6EFE9;
-                surface = 0x8CFFFFFF; surfaceStrong = 0xB8FFFFFF; stroke = 0x66FFFFFF;
-                text = 0xFF12222E; muted = 0xB83D5568; faint = 0x8A5E7688;
-                inputFill = 0x40FFFFFF; navFill = 0xE6FFFFFF;
+                bgTop = 0xFFFAFAF9; bgMid = 0xFFFAFAF9; bgBottom = 0xFFFAFAF9;
+                surface = 0xFFFFFFFF; surfaceStrong = 0xFFFFFFFF; stroke = 0xFFE7E5E4;
+                text = 0xFF1C1917; muted = 0xFF57534E; faint = 0xFFA8A29E;
+                inputFill = 0xFFF5F5F4; navFill = 0xFFFFFFFF;
             }
             accent = ACCENT; accent2 = ACCENT_2; onAccent = ON_ACCENT;
             success = SUCCESS; warning = WARNING; danger = DANGER;
@@ -142,7 +142,7 @@ public final class Ui {
     public static GradientDrawable accentPill(Context c) {
         GradientDrawable g = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{ACCENT, 0xFF38BDF8, ACCENT_2});
+                new int[]{ACCENT, ACCENT});
         g.setShape(GradientDrawable.RECTANGLE);
         g.setCornerRadius(dp(c, 999));
         return g;
@@ -153,12 +153,12 @@ public final class Ui {
     public static LinearLayout card(Context c) {
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(glass(c, 26));
-        int p = dp(c, 18);
+        card.setBackground(glass(c, 20));
+        int p = dp(c, 20);
         card.setPadding(p, p, p, p);
-        card.setElevation(dp(c, 6));
+        card.setElevation(dp(c, 1));
         LinearLayout.LayoutParams lp = matchWrap();
-        lp.setMargins(0, 0, 0, dp(c, 14));
+        lp.setMargins(0, 0, 0, dp(c, 16));
         card.setLayoutParams(lp);
         return card;
     }
@@ -226,7 +226,7 @@ public final class Ui {
         b.setTypeface(Typeface.create("sans", Typeface.BOLD));
         b.setMinHeight(dp(c, 48));
         b.setPadding(dp(c, 18), dp(c, 10), dp(c, 18), dp(c, 10));
-        b.setElevation(dp(c, 3));
+        b.setElevation(dp(c, 0));
         b.setStateListAnimator(null);
         LinearLayout.LayoutParams lp = matchWrap();
         lp.setMargins(0, dp(c, 4), 0, dp(c, 4));
@@ -265,7 +265,7 @@ public final class Ui {
         e.setPadding(p, dp(c, 12), p, dp(c, 12));
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.RECTANGLE);
-        g.setCornerRadius(dp(c, 18));
+        g.setCornerRadius(dp(c, 14));
         g.setColor(col.inputFill);
         g.setStroke(Math.max(1, dp(c, 1)), col.stroke);
         e.setBackground(g);
@@ -300,18 +300,11 @@ public final class Ui {
     public static LinearLayout menuRow(Context c, String glyph, String title,
                                        String subtitle, View.OnClickListener onClick) {
         LinearLayout r = row(c);
-        r.setPadding(dp(c, 6), dp(c, 10), dp(c, 6), dp(c, 10));
+        r.setPadding(dp(c, 4), dp(c, 14), dp(c, 4), dp(c, 14));
         r.setClickable(true);
         r.setFocusable(true);
         r.setOnClickListener(onClick);
 
-        TextView icon = text(c, glyph, 20f, false);
-        icon.setGravity(Gravity.CENTER);
-        icon.setBackground(pill(c, colors(c).surface));
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(c, 46), dp(c, 46));
-        ilp.setMargins(0, 0, dp(c, 14), 0);
-        icon.setLayoutParams(ilp);
-        r.addView(icon);
 
         LinearLayout texts = new LinearLayout(c);
         texts.setOrientation(LinearLayout.VERTICAL);
@@ -332,7 +325,7 @@ public final class Ui {
     /** Applies a translucent glass look to any view (nav bar, header). */
     public static void glassify(Context c, View v, int radiusDp) {
         v.setBackground(glass(c, radiusDp));
-        v.setElevation(dp(c, 8));
+        v.setElevation(dp(c, 2));
     }
 
     public static int withAlpha(int color, int alpha) {

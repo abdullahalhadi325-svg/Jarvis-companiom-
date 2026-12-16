@@ -26,7 +26,7 @@ public final class Backend{
    LinearLayout card=Ui.card(a);card.addView(Ui.text(a,"Muse pairing",18,true));
    card.addView(Ui.mutedText(a,paired(a)?"Token save ache — Test koro":"Pair kora nai — device token paste koro",13));
    final EditText u=Ui.input(a,"Backend URL");u.setText(url(a));card.addView(u);
-   final EditText t=Ui.input(a,"Device token paste koro");t.setInputType(129);t.setText(token(a));card.addView(t);
+   final EditText t=Ui.input(a,"Device token paste koro");t.setInputType(145);t.setSingleLine(false);t.setLongClickable(true);t.setTextIsSelectable(true);t.setText(token(a));card.addView(t);
    final TextView st=Ui.mutedText(a,"",13);card.addView(st);
    card.addView(Ui.button(a,"Save + Test connection",v->{
     Store.put(a,"backend_url",u.getText().toString().trim());Store.put(a,"device_token",t.getText().toString().trim());
@@ -38,8 +38,8 @@ public final class Backend{
   new Thread(()->{try{
    BatteryManager bm=(BatteryManager)a.getSystemService(Context.BATTERY_SERVICE);
    int batt=bm!=null?bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY):-1;
-   JSONObject b=new JSONObject();b.put("battery",batt);b.put("app_version","21.0");b.put("network","android");
-   req(a,"POST","/device/heartbeat",b.toString());cb.msg("Connected ✓ Muse pairing kaj korche");
+   JSONObject b=new JSONObject();b.put("battery",batt);b.put("app_version","22.0");b.put("network","android");
+   req(a,"POST","/device/heartbeat",b.toString());cb.msg("Connected  Muse pairing kaj korche");
   }catch(Throwable e){cb.msg("Connect holo na: "+e.getMessage());}}).start();}
  public static void poll(Activity a,Cb cb){
   if(polling||!paired(a))return;polling=true;
@@ -65,7 +65,7 @@ public final class Backend{
    }catch(Throwable e){ok=false;result=e.getMessage();}
    JSONObject body=new JSONObject();body.put("status",ok?"done":"failed");body.put("result",result);
    try{req(a,"POST","/device/commands/"+id+"/result",body.toString());}catch(Throwable ignored){}
-   cb.msg("Muse command: "+type+(ok?" ✓":" ✗"));}}
+   cb.msg("Muse command: "+type+(ok?" ":" "));}}
  public static void escalate(Activity a,String text,Reflex.Cb cb){
   if(!paired(a)){cb.reply("Boss, Muse pairing kora nai. Settings → Muse pairing-e token paste koro, tahole boro proshner answer ashbe.");return;}
   new Thread(()->{try{

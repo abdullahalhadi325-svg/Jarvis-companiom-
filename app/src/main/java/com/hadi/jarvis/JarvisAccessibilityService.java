@@ -12,15 +12,11 @@ import android.widget.Toast;
  * sends Hadi straight Home with a short Bangla nudge.
  *
  * Manifest:
- *   <service android:name=".JarvisAccessibilityService"
- *       android:exported="true"
- *       android:label="Jarvis Focus Lock"
- *       android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+ *   <service android:name=".JarvisAccessibilityService"*       android:exported="true"*       android:label="Jarvis Focus Lock"*       android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
  *     <intent-filter>
  *       <action android:name="android.accessibilityservice.AccessibilityService"/>
  *     </intent-filter>
- *     <meta-data android:name="android.accessibilityservice"
- *         android:resource="@xml/accessibility_service_config"/>
+ *     <meta-data android:name="android.accessibilityservice"*         android:resource="@xml/accessibility_service_config"/>
  *   </service>
  * Config xml needs: accessibilityEventTypes="typeWindowStateChanged",
  * feedbackGeneric, notificationTimeout small. We also set it in code below
@@ -86,8 +82,7 @@ public final class JarvisAccessibilityService extends AccessibilityService {
             lastBlockedPkg = pkg;
             lastToastAt = now;
             long mins = Math.max(1L, Math.round((focusUntil - now) / 60000.0));
-            Toast.makeText(this,
-                    "Focus lock চলছে, Hadi — আর " + mins
+            Toast.makeText(this,"Focus lock চলছে, Hadi — আর " + mins
                             + " মিনিট। পড়ায় মন দাও।",
                     Toast.LENGTH_SHORT).show();
         }

@@ -103,7 +103,7 @@ public final class Store {
         if (clean.isEmpty()) return;
         String stamp = new SimpleDateFormat("dd MMM HH:mm", Locale.US)
                 .format(new Date());
-        String line = stamp + "  " + clean.replace('\r', ' ');
+        String line = stamp + "" + clean.replace('\r', ' ');
         String old = s(c, KEY_HISTORY, "");
         String joined = old.isEmpty() ? line : old + "\n" + line;
 

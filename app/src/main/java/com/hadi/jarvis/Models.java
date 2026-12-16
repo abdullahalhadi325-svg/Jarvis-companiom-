@@ -32,7 +32,7 @@ public final class Models{
    box.addView(head);
    for(int i=0;i<MODELS.length;i++){final int idx=i;LinearLayout card=Ui.card(a);
     card.addView(Ui.text(a,MODELS[i][2],17,true));
-    card.addView(Ui.mutedText(a,MODELS[i][1].toUpperCase()+" • ~"+MODELS[i][3]+" MB • "+(ready(a,i)?"Ready ✓ download করা আছে":"Download করা নেই"),13));
+    card.addView(Ui.mutedText(a,MODELS[i][1].toUpperCase()+" • ~"+MODELS[i][3]+" MB • "+(ready(a,i)?"Ready  download করা আছে":"Download করা নেই"),13));
     final ProgressBar pb=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);pb.setMax(100);pb.setVisibility(View.GONE);card.addView(pb);
     card.addView(Ui.button(a,ready(a,i)?"Abar download koro":"Download করো (~"+MODELS[i][3]+" MB)",v->download(a,idx,pb,st)));
     card.addView(Ui.ghostButton(a,"Delete",v->{for(String[] f:FILES[idx])new File(dir(a),MODELS[idx][0]+"__"+f[0]).delete();st.setText("Delete hoyeche — page refresh koro");}));
@@ -80,7 +80,7 @@ public final class Models{
   new Thread(()->{try{long total=0,done=0;for(String[] f:FILES[idx])total+=Long.parseLong(f[2]);
    a.runOnUiThread(()->pb.setVisibility(View.VISIBLE));
    for(String[] f:FILES[idx]){done+=fetch(a,f[1],new File(dir(a),MODELS[idx][0]+"__"+f[0]),f[3],done,total,pb,st);}
-   a.runOnUiThread(()->{st.setText(MODELS[idx][2]+" Ready ✓ SHA verify hoyeche");pb.setProgress(100);});
+   a.runOnUiThread(()->{st.setText(MODELS[idx][2]+" Ready  SHA verify hoyeche");pb.setProgress(100);});
   }catch(Throwable t){a.runOnUiThread(()->st.setText("Download error: "+t.getMessage()));}}).start();}
  private static void downloadUrl(Activity a,String url,String name,String sha,ProgressBar pb,TextView st){
   new Thread(()->{try{a.runOnUiThread(()->pb.setVisibility(View.VISIBLE));fetch(a,url,new File(dir(a),name),sha,0,0,pb,st);

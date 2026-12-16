@@ -42,8 +42,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
                 context.getSystemService(Context.NOTIFICATION_SERVICE);
         // Channel sound is immutable once created, so key the channel by
         // the chosen sound: picking a new azan gets a fresh channel.
-        String channelId = CHANNEL_ID + "_"
-                + Math.abs(String.valueOf(sound).hashCode() % 100000);
+        String channelId = CHANNEL_ID + "_"+ Math.abs(String.valueOf(sound).hashCode() % 100000);
         ensureChannel(context, nm, sound, channelId);
 
         // Tap opens Jarvis.
@@ -120,8 +119,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
         if (nm == null || Build.VERSION.SDK_INT < 26) return;
         try {
             if (nm.getNotificationChannel(channelId) != null) return;
-            NotificationChannel ch = new NotificationChannel(channelId,
-                    "Jarvis reminders", NotificationManager.IMPORTANCE_HIGH);
+            NotificationChannel ch = new NotificationChannel(channelId,"Jarvis reminders", NotificationManager.IMPORTANCE_HIGH);
             ch.setDescription("Reminder ও azan alert");
             ch.enableVibration(true);
             ch.setVibrationPattern(new long[]{0, 400, 200, 400});
