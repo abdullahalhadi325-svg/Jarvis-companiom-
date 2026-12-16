@@ -59,12 +59,30 @@ public final class Reflex {
         final Cb wrapped = new Cb() {
             @Override public void reply(String text) {
                 String t = text == null || text.trim().isEmpty()
-                        ? "হুম, উত্তরটা ফাঁকা এলো। আবার চেষ্টা করো।" : text.trim();
+                        ? "হুম, উত্তরটা ফাঁকা এলো। আবার চেষ্টা করো।"
+                        : stripEmoji(text).trim();
                 cb.reply(t);
             }
         };
 
         String q = normalize(input);
+        // Pending azan / no-response / qaza note: OK and snooze win over
+        // small talk ("ok" here means "I am going", not chit-chat).
+        try {
+            if (Schedule.anythingPending(a)) {
+                if (isSnoozePhrase(q)) {
+                    wrapped.reply(Schedule.snoozeNoResponse(a));
+                    return;
+                }
+                if (isAckPhrase(q)) {
+                    String r = Schedule.ackPending(a, "voice/text OK");
+                    if (r != null) { wrapped.reply(r); return; }
+                }
+            }
+            // Any other command proves he is awake: stand the call
+            // escalation down (azan ladder still needs its own OK).
+            Schedule.noteResponse(a, "command");
+        } catch (Throwable ignored) {}
         try {
             if (dispatch(a, input, q, wrapped)) return;
         } catch (Exception e) {
@@ -87,6 +105,11 @@ public final class Reflex {
 
     /** @return true if handled locally. */
     private static boolean dispatch(Activity a, String input, String q, Cb cb) {
+        // Routine engine first: briefing/review/qaza, protected-rule
+        // cancellations and reminder cancel must not be swallowed by
+        // small talk or the prayer-time branch ("azan off" is not a
+        // prayer-time question).
+        if (routineCommand(a, input, q, cb)) return true;
         // Local brain first: greetings and small talk are answered here,
         // instantly, in Bangla — they NEVER escalate to Muse.
         String talk = smallTalk(q);
@@ -185,8 +208,13 @@ public final class Reflex {
         if (containsAny(q, "prayer", "namaz", "azan", "নামাজ", "আজান","ফজর", "মাগরিব", "এশা")) {
             double[] ll = latLon(a);
             Calendar now = Calendar.getInstance();
-            cb.reply(" আজকের নামাজের সময়:\n"+ Prayer.summary(ll[0], ll[1], now).replace(" · ", "\n")
-                    + "\nপরের নামাজ: " + Prayer.next(ll[0], ll[1], now));
+            String extra = "\nকাযা বাকি: " + Schedule.qazaTotal(a) + " ওয়াক্ত।";
+            if (Schedule.azanPending(a) != null) {
+                extra += "\nBoss, একটা নামাজের reminder এখনো pending — "
+                        + "পড়া হলে OK বলো।";
+            }
+            cb.reply("আজকের নামাজের সময়:\n"+ Prayer.summary(ll[0], ll[1], now).replace(" · ", "\n")
+                    + "\nপরের নামাজ: " + Prayer.next(ll[0], ll[1], now) + extra);
             return true;
         }
 
@@ -212,7 +240,11 @@ public final class Reflex {
             return true;
         }
         if (containsAny(q, "notification", "নোটিফিকেশন")) {
-            cb.reply(JarvisNotificationListenerService.digestText(a));
+            if (containsAny(q, "important", "joruri", "জরুরি")) {
+                cb.reply(JarvisNotificationListenerService.importantText(a));
+            } else {
+                cb.reply(JarvisNotificationListenerService.digestText(a));
+            }
             return true;
         }
         if (containsAny(q, "organizer", "duplicate", "ডুপ্লিকেট", "file sajao","ফাইল সাজাও")) {
@@ -297,7 +329,9 @@ public final class Reflex {
                 + "• \"remind me in 10 minutes to drink water\" — reminder\n"
                 + "• \"call <নাম>\" — contact-কে call\n"
                 + "• \"focus 25 minutes\" / \"focus off\" / \"emergency pass\"\n"
-                + "• \"notifications\", \"contacts\", \"organizer\"\n"
+                + "• \"notifications\", \"important notifications\", \"contacts\", \"organizer\"\n"
+                + "• \"briefing\", \"night plan\", \"review\", \"qaza koto\"\n"
+                + "• নামাজের reminder এলে \"OK\" / \"snooze\"\n"
                 + "এর বাইরে বড় বা কঠিন কিছু হলে Muse-কে পাঠিয়ে দেবো।";
     }
 
@@ -319,7 +353,9 @@ public final class Reflex {
                 || containsAny(q, "খোলো", "টর্চ", "ব্যাটারি", "স্টোরেজ",
                         "মনে করিয়ে", "কল করো", "ফোকাস", "নামাজ", "কয়টা",
                         "তারিখ", "নোটিফিকেশন", "notification", "organizer",
-                        "wake word", "emergency pass");
+                        "wake word", "emergency pass", "briefing",
+                        "night plan", "review", "qaza", "কাযা",
+                        "exception", "snooze", "important notification");
     }
 
     /** Does this look like something handled locally (command or small talk)? */
@@ -331,7 +367,9 @@ public final class Reflex {
                 "tumi ke", "তুমি কে", "youtube", "facebook", "ফেসবুক",
                 "whatsapp", "messenger", "instagram", "chrome", "gmail",
                 "ইউটিউব", "usage", "device", "contacts", "time", "সময়",
-                "date", "আজ", "ajke", "salam", "সালাম", "good morning",
+                "date", "আজ", "ajke", "salam", "সালাম", "briefing",
+                "qaza", "কাযা", "exception", "snooze", "review",
+                "good morning",
                 "good night", "শুভ সকাল", "শুভ রাত্রি");
     }
 
@@ -396,7 +434,7 @@ public final class Reflex {
 
         // Laughter ------------------------------------------------------------
         if (s.matches("ha(ha)+|হা( হা)+|lol|hehe( hehe)*")) {
-            return pick("হা হা, হাসালে তো Hadi! 😄",
+            return pick("হা হা, হাসালে তো Hadi!",
                     "হাসি পাচ্ছে বুঝি, boss? আমাকেও বলো কী হলো।",
                     "হা হা! এই হাসিটাই তো চাই।");
         }
@@ -515,7 +553,7 @@ public final class Reflex {
                         "মজার কথা", "হাসির কথা", "funny")
                 && wc <= 7)) {
             return pick("শোনো তাহলে — কম্পিউটার কেন ঠান্ডা লাগে? "
-                            + "কারণ তার অনেকগুলো Windows খোলা থাকে! 😄",
+                            + "কারণ তার অনেকগুলো Windows খোলা থাকে!",
                     "একটা মজার কথা: Wi-Fi আর আমি একই রকম — "
                             + "দুজনেই তোমাকে ছাড়া অচল, boss।",
                     "শিক্ষক: বলো তো, সবচেয়ে দ্রুত জিনিস কী? "
@@ -1063,6 +1101,223 @@ public final class Reflex {
     }
 
     // =========================================================================
+    // Routine engine commands (v28)
+    // =========================================================================
+
+    private static boolean isAckPhrase(String q) {
+        if (wordCount(q) > 6) return false;
+        return isAny(q, "ok", "okay", "hae", "ha", "হ্যাঁ", "ji", "জি",
+                "accha", "আচ্ছা", "thik ache", "ঠিক আছে", "uthchi",
+                "উঠছি", "jacchi", "যাচ্ছি", "namaje jacchi",
+                "নামাজে যাচ্ছি", "namaj porte jacchi", "porechi",
+                "পড়েছি", "namaj porechi", "নামাজ পড়েছি", "done",
+                "hoye geche", "হয়ে গেছে", "note koro", "নোট করো")
+                || containsAny(q, "namaje jacchi", "নামাজে যাচ্ছি",
+                        "namaj porechi", "নামাজ পড়েছি");
+    }
+
+    private static boolean isSnoozePhrase(String q) {
+        return wordCount(q) <= 6 && containsAny(q, "snooze",
+                "aro kichukhon", "আরো কিছুক্ষণ", "pore uthbo",
+                "পরে উঠবো", "5 minute pore", "৫ মিনিট পরে");
+    }
+
+    /** Briefing/review/qaza/exception + protected cancellations. */
+    private static boolean routineCommand(Activity a, String input,
+                                          String q, Cb cb) {
+        String s = stripLeadingAddress(q);
+        if (s == null) s = q;
+        s = stripTrailingAddress(s);
+
+        if (containsAny(s, "briefing", "sokal er plan", "সকালের প্ল্যান",
+                "ajker plan", "আজকের প্ল্যান")) {
+            cb.reply(Schedule.briefingText(a));
+            return true;
+        }
+        if (containsAny(s, "night plan", "rater plan", "রাতের প্ল্যান",
+                "ghumanor plan", "ঘুমানোর প্ল্যান")) {
+            cb.reply(Schedule.nightPlanText(a));
+            return true;
+        }
+        if (containsAny(s, "end of day", "diner hisab", "দিনের হিসাব",
+                "ajker hisab", "আজকের হিসাব")
+                || (hasWordAny(s, "review") && wordCount(s) <= 5)) {
+            cb.reply(Schedule.reviewText(a));
+            return true;
+        }
+        if (containsAny(s, "qaza", "কাযা", "kaza")) {
+            StringBuilder sb = new StringBuilder("কাযা বাকি মোট "
+                    + Schedule.qazaTotal(a) + " ওয়াক্ত, boss।");
+            for (int idx : Schedule.PRAYERS) {
+                int n = Store.i(a, "qaza_" + idx, 0);
+                if (n > 0) {
+                    sb.append("\n- ").append(Prayer.NAMES_BN[idx])
+                            .append(": ").append(n);
+                }
+            }
+            if (!Store.s(a, "qaza_note_pending", "").trim().isEmpty()) {
+                sb.append("\nএকটা কাযা note pending আছে — OK বললেই "
+                        + "হিসেবে তুলে রাখবো।");
+            }
+            cb.reply(sb.toString());
+            return true;
+        }
+        if (containsAny(s, "exception")) {
+            if (containsAny(s, "chai", "lagbe", "dorkar", "চাই", "লাগবে",
+                    "দরকার", "request", "muse ke bolo", "museke bolo")) {
+                Schedule.protectedLog(a,
+                        "Exception requested by Hadi: \"" + input + "\"");
+                Backend.report(a, "protected_exception_request",
+                        "Hadi explicitly requested a routine exception: \""
+                                + input + "\". Decide and, if granting, send "
+                                + "command routine_exception {scope, minutes, note}.");
+                cb.reply("ঠিক আছে boss, exception-এর কথাটা Muse-কে পাঠিয়ে "
+                        + "দিয়েছি। Muse সিদ্ধান্ত দিলে জানিয়ে দেবো।");
+            } else {
+                cb.reply(Schedule.exceptionText(a));
+            }
+            return true;
+        }
+
+        boolean cancelVerb = hasWordAny(s, "off", "cancel", "delete",
+                        "skip", "stop")
+                || containsAny(s, "bondho", "bandho", "bad dao", "bad de",
+                        "thamaw", "thamao", "বন্ধ", "বাদ দাও", "বাতিল",
+                        "dio na", "দিও না", "lagbe na", "লাগবে না");
+        if (!cancelVerb) return false;
+
+        String scope = null;
+        if (containsAny(s, "azan", "আজান", "namaz", "নামাজ", "prayer")) {
+            scope = "azan";
+        } else if (containsAny(s, "focus", "study", "pora", "পড়া",
+                "ফোকাস")) {
+            scope = "study";
+        } else if (containsAny(s, "alarm", "wake", "অ্যালার্ম",
+                "ghum theke", "uthar")) {
+            scope = "wake";
+        } else if (containsAny(s, "routine", "রুটিন")) {
+            scope = "all";
+        }
+
+        if (scope != null) {
+            // Nothing to cancel: answer plainly, no refusal theatre.
+            if ("study".equals(scope) && !FocusStore.active(a)
+                    && containsAny(s, "focus", "ফোকাস")) {
+                cb.reply("Focus lock তো বন্ধই আছে, boss।");
+                return true;
+            }
+            if (!Schedule.protectedEnabled(a)
+                    || Schedule.exceptionActive(a, scope)) {
+                cb.reply(applyRoutineCancel(a, scope));
+                return true;
+            }
+            cb.reply(Schedule.protectedRefusal(a, scope, input));
+            return true;
+        }
+
+        // Plain reminder cancellation (protected titles still gated).
+        if (containsAny(s, "reminder", "রিমাইন্ডার")) {
+            cb.reply(cancelReminder(a, input, s));
+            return true;
+        }
+        return false;
+    }
+
+    /** Exception active (or protection off): actually cancel, and log. */
+    private static String applyRoutineCancel(Activity a, String scope) {
+        Schedule.protectedLog(a, "Routine cancel applied (exception/off): "
+                + scope);
+        if ("study".equals(scope) || "all".equals(scope)) {
+            FocusStore.set(a, 0L);
+        }
+        if ("azan".equals(scope) || "all".equals(scope)) {
+            String r = Schedule.ackPending(a, "exception cancel");
+            if (r != null) return r + " Exception চলাকালীন azan reminder "
+                    + "আসবে না, তারপর আবার আগের নিয়ম।";
+            return "ঠিক আছে boss, exception চলাকালীন azan reminder আসবে না। "
+                    + "সময় শেষ হলেই আবার আগের নিয়ম।";
+        }
+        if ("wake".equals(scope)) {
+            return cancelReminder(a, "wake alarm", "wake alarm reminder");
+        }
+        return "ঠিক আছে boss, বন্ধ করে দিলাম। Exception শেষ হলেই routine "
+                + "আবার আগের মতো চলবে।";
+    }
+
+    private static String cancelReminder(Activity a, String input, String s) {
+        java.util.List<Schedule.Item> items = Schedule.items(a);
+        long now = System.currentTimeMillis();
+        Schedule.Item match = null;
+        for (Schedule.Item it : items) {
+            if (it.at <= now) continue;
+            String title = it.title.toLowerCase(Locale.US);
+            if (s.contains(title) || title.contains(reminderKey(s))) {
+                match = it;
+                break;
+            }
+        }
+        if (match == null) {
+            // Single upcoming reminder: that must be the one.
+            Schedule.Item only = null;
+            int count = 0;
+            for (Schedule.Item it : items) {
+                if (it.at > now) { only = it; count++; }
+            }
+            if (count == 1) match = only;
+        }
+        if (match == null) {
+            return "কোন reminder-টা cancel করবো বুঝতে পারলাম না, boss।\n"
+                    + Schedule.text(a);
+        }
+        if (Schedule.protectedEnabled(a)
+                && Schedule.isProtectedTitle(a, match.title)
+                && !Schedule.exceptionActive(a, "all")) {
+            return Schedule.protectedRefusal(a, "reminder", input);
+        }
+        Schedule.cancel(a, match.id);
+        Store.history(a, "Reminder cancelled: " + match.title);
+        return "Cancel করে দিলাম, boss: " + match.title;
+    }
+
+    /** Words left after removing cancel scaffolding, for title matching. */
+    private static String reminderKey(String s) {
+        String t = s.replaceAll("(?i)reminder|রিমাইন্ডার|cancel|delete|off|"
+                + "bondho|bad dao|bad de|বন্ধ|বাদ দাও|বাতিল|koro|করো|"
+                + "dao|দাও|the|ta|টা", " ");
+        t = t.replaceAll("\\s+", " ").trim();
+        return t.isEmpty() ? "\u0000" : t;
+    }
+
+    /**
+     * Remove emoji / pictographs from replies and notifications.
+     * Bangla script, punctuation and dashes are untouched.
+     */
+    public static String stripEmoji(String text) {
+        if (text == null) return "";
+        StringBuilder sb = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (Character.isHighSurrogate(ch) && i + 1 < text.length()
+                    && Character.isLowSurrogate(text.charAt(i + 1))) {
+                int cp = Character.toCodePoint(ch, text.charAt(i + 1));
+                if (cp >= 0x1F000 && cp <= 0x1FAFF) { i++; continue; }
+                sb.append(ch).append(text.charAt(i + 1));
+                i++;
+                continue;
+            }
+            if ((ch >= 0x2600 && ch <= 0x27BF)      // dingbats, check/cross
+                    || (ch >= 0x2300 && ch <= 0x23FF) // clock/hourglass
+                    || (ch >= 0x2190 && ch <= 0x21FF) // arrows
+                    || ch == 0xFE0F || ch == 0x20E3) {
+                continue;
+            }
+            sb.append(ch);
+        }
+        return sb.toString().replaceAll("[ \t]{2,}", " ")
+                .replaceAll(" +\n", "\n").trim();
+    }
+
+    // =========================================================================
     // TTS
     // =========================================================================
     private static TextToSpeech tts;
@@ -1073,7 +1328,7 @@ public final class Reflex {
     public static void speak(Context c, final String text) {
         if (c == null || text == null || text.trim().isEmpty()) return;
         final Context app = c.getApplicationContext();
-        final String clean = text.replaceAll("[*#_`>]", "")
+        final String clean = stripEmoji(text).replaceAll("[*#_`>]", "")
                 .replace("\n", ". ").trim();
         synchronized (Reflex.class) {
             if (tts != null && ttsReady) {
@@ -1265,6 +1520,8 @@ public final class Reflex {
         out.add("call contact");
         out.add("focus");
         out.add("notifications/contacts/organizer");
+        out.add("briefing/night plan/review/qaza");
+        out.add("azan ladder ack/snooze, protected routine");
         return out;
     }
 }

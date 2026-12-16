@@ -112,7 +112,7 @@ public final class Perms {
             TextView title = Ui.text(a, r.title, 15f, true);
             title.setLayoutParams(Ui.weight(1f));
             top.addView(title);
-            top.addView(Ui.chip(a, r.granted ? "✓ Granted" : "✗ Not granted",
+            top.addView(Ui.chip(a, r.granted ? "Granted" : "Not granted",
                     r.granted));
             card.addView(top);
             card.addView(Ui.mutedText(a, r.why, 13f));
@@ -244,7 +244,7 @@ public final class Perms {
         a11y.settings = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
         rows.add(a11y);
 
-        Row notif = new Row("Notification access", "To build the notification digest", isNotificationListenerOn(a));
+        Row notif = new Row("Notification access", "For notification triage: important alerts, digest, OTP masked", isNotificationListenerOn(a));
         if (Build.VERSION.SDK_INT >= 22) {
             notif.settings = new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
         } else {
@@ -252,7 +252,7 @@ public final class Perms {
         }
         rows.add(notif);
 
-        Row overlay = new Row("Draw over other apps", "To show the Jarvis bubble / alerts over other apps",
+        Row overlay = new Row("Draw over other apps", "So Muse commands can open apps and Jarvis alerts can show over other apps",
                 Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(a));
         if (Build.VERSION.SDK_INT >= 23) {
             overlay.settings = new Intent(
@@ -261,6 +261,12 @@ public final class Perms {
         }
         rows.add(overlay);
 
+        if (Build.VERSION.SDK_INT < 31) {
+            Row alarm = new Row("Exact alarms", "Azan ladder, briefing and reminders fire on the exact minute (no permission needed on this Android version)", true);
+            alarm.settings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + pkg));
+            rows.add(alarm);
+        }
         if (Build.VERSION.SDK_INT >= 31) {
             boolean exact = false;
             try {
@@ -273,6 +279,41 @@ public final class Perms {
                     Uri.parse("package:" + pkg));
             rows.add(alarm);
         }
+
+        boolean fullScreenOk = true;
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                android.app.NotificationManager nm = (android.app.NotificationManager)
+                        a.getSystemService(Context.NOTIFICATION_SERVICE);
+                fullScreenOk = nm != null && nm.canUseFullScreenIntent();
+            } catch (Exception ignored) {}
+        }
+        Row fullScreen = new Row("Full-screen Jarvis alerts",
+                "For the azan screen and the no-response Jarvis call screen (labelled Jarvis, not a real call)",
+                fullScreenOk);
+        if (Build.VERSION.SDK_INT >= 34) {
+            fullScreen.settings = new Intent(
+                    "android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT",
+                    Uri.parse("package:" + pkg));
+        } else {
+            fullScreen.settings = new Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + pkg));
+        }
+        rows.add(fullScreen);
+
+        boolean dndOk = false;
+        try {
+            android.app.NotificationManager nm = (android.app.NotificationManager)
+                    a.getSystemService(Context.NOTIFICATION_SERVICE);
+            dndOk = nm != null && nm.isNotificationPolicyAccessGranted();
+        } catch (Exception ignored) {}
+        Row dnd = new Row("Do Not Disturb access (optional)",
+                "Lets azan and Jarvis call alerts sound even in Do Not Disturb",
+                dndOk);
+        dnd.settings = new Intent(
+                "android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS");
+        rows.add(dnd);
 
         boolean batteryOk = true;
         try {

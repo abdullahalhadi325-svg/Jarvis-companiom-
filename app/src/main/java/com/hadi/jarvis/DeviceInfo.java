@@ -47,6 +47,67 @@ public final class DeviceInfo {
     private DeviceInfo() {}
 
     // =========================================================================
+    // Small facts for briefing / reports / heartbeat (v28)
+    // =========================================================================
+    public static int batteryPct(Context c) {
+        try {
+            BatteryManager bm = (BatteryManager)
+                    c.getSystemService(Context.BATTERY_SERVICE);
+            if (bm != null) {
+                return bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+            }
+        } catch (Exception ignored) {}
+        return -1;
+    }
+
+    public static boolean isCharging(Context c) {
+        try {
+            Intent bat = c.registerReceiver(null,
+                    new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (bat != null) {
+                int status = bat.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                return status == BatteryManager.BATTERY_STATUS_CHARGING
+                        || status == BatteryManager.BATTERY_STATUS_FULL;
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    public static double storageFreeGb(Context c) {
+        try {
+            StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
+            return fs.getAvailableBytes() / 1073741824.0;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    public static boolean screenOn(Context c) {
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager)
+                    c.getSystemService(Context.POWER_SERVICE);
+            return pm != null && pm.isInteractive();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** One-line phone state for briefings and Muse reports. No emoji. */
+    public static String phoneState(Context c) {
+        int batt = batteryPct(c);
+        double free = storageFreeGb(c);
+        StringBuilder sb = new StringBuilder();
+        sb.append("battery ").append(batt >= 0 ? batt + "%" : "unknown");
+        if (isCharging(c)) sb.append(" (charging)");
+        if (free >= 0) {
+            sb.append(", storage free ")
+                    .append(String.format(Locale.US, "%.1f GB", free));
+        }
+        sb.append(", screen ").append(screenOn(c) ? "on" : "off");
+        return sb.toString();
+    }
+
+    // =========================================================================
     // summary
     // =========================================================================
     public static String summary(Context c) {
@@ -381,11 +442,11 @@ public final class DeviceInfo {
                 long[] mobMon = deviceTotals(nsm, ConnectivityManager.TYPE_MOBILE,
                         monthAgo, now);
                 sb.append(" গত ২৪ ঘণ্টা — Wi-Fi: ").append(human(wifiDay[0] + wifiDay[1]))
-                        .append(" (↓").append(human(wifiDay[0]))
-                        .append(" ↑").append(human(wifiDay[1])).append(")")
+                        .append(" (in ").append(human(wifiDay[0]))
+                        .append(" out ").append(human(wifiDay[1])).append(")")
                         .append(" · Mobile: ").append(human(mobDay[0] + mobDay[1]))
-                        .append(" (↓").append(human(mobDay[0]))
-                        .append(" ↑").append(human(mobDay[1])).append(")\n");
+                        .append(" (in ").append(human(mobDay[0]))
+                        .append(" out ").append(human(mobDay[1])).append(")\n");
                 sb.append(" গত ৩০ দিন — Wi-Fi: ").append(human(wifiMon[0] + wifiMon[1]))
                         .append(" · Mobile: ").append(human(mobMon[0] + mobMon[1]))
                         .append('\n');
@@ -415,7 +476,7 @@ public final class DeviceInfo {
                     }
                 }
                 if (fg.isEmpty()) {
-                    sb.append("\n⏱ App usage: কোনো data নেই — Usage access "+ "permission দেওয়া আছে তো?\n");
+                    sb.append("\nApp usage: কোনো data নেই — Usage access "+ "permission দেওয়া আছে তো?\n");
                 } else {
                     List<Map.Entry<String, Long>> rows =
                             new ArrayList<>(fg.entrySet());
@@ -425,7 +486,7 @@ public final class DeviceInfo {
                             return Long.compare(b.getValue(), a.getValue());
                         }
                     });
-                    sb.append("\n⏱ গত ২৪ ঘণ্টায় সবচেয়ে বেশি ব্যবহৃত app:\n");
+                    sb.append("\nগত ২৪ ঘণ্টায় সবচেয়ে বেশি ব্যবহৃত app:\n");
                     int shown = 0;
                     for (Map.Entry<String, Long> r : rows) {
                         if (shown++ >= 10) break;
@@ -437,7 +498,7 @@ public final class DeviceInfo {
                 }
             }
         } catch (Exception e) {
-            sb.append("\n⏱ App usage পড়া যায়নি।\n");
+            sb.append("\nApp usage পড়া যায়নি।\n");
         }
 
         // Per-app network, last 24h (wifi + mobile merged)
@@ -511,16 +572,16 @@ public final class DeviceInfo {
                         ConnectivityManager.TYPE_MOBILE, monthAgo, now);
                 out.add(row("Wi-Fi · 24h",
                         human(wifiDay[0] + wifiDay[1]),
-                        "↓" + human(wifiDay[0]) + " ↑" + human(wifiDay[1])));
+                        "in " + human(wifiDay[0]) + " out " + human(wifiDay[1])));
                 out.add(row("Mobile · 24h",
                         human(mobDay[0] + mobDay[1]),
-                        "↓" + human(mobDay[0]) + " ↑" + human(mobDay[1])));
+                        "in " + human(mobDay[0]) + " out " + human(mobDay[1])));
                 out.add(row("Wi-Fi · 30d",
                         human(wifiMon[0] + wifiMon[1]),
-                        "↓" + human(wifiMon[0]) + " ↑" + human(wifiMon[1])));
+                        "in " + human(wifiMon[0]) + " out " + human(wifiMon[1])));
                 out.add(row("Mobile · 30d",
                         human(mobMon[0] + mobMon[1]),
-                        "↓" + human(mobMon[0]) + " ↑" + human(mobMon[1])));
+                        "in " + human(mobMon[0]) + " out " + human(mobMon[1])));
             } catch (SecurityException e) {
                 out.add(row("Data usage", "Permission needed",
                         "Grant Usage access (in Permissions)"));
